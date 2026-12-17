@@ -8,24 +8,27 @@ const config: Config = {
   ],
   theme: {
     extend: {
-      colors: {
-        navy: {
-          DEFAULT: "#0B2545",
-          light: "#163A63",
-          dark: "#071A31",
-        },
-        tealmar: {
-          DEFAULT: "#0F766E",
-          light: "#F0FDFA",
-        },
-        buoy: {
-          DEFAULT: "#C2410C",
-          light: "#FFF7ED",
-        },
-        canvas: "#F6F7F9",
+      fontFamily: {
+        sans: ['"IBM Plex Sans"', "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
-      boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03)",
+      colors: {
+        paper: "#F7F8F7",
+        hull: "#FFFFFF",
+        ink: {
+          DEFAULT: "#0D1F2D",
+          soft: "#263B4D",
+          muted: "#516270",
+        },
+        harbor: {
+          DEFAULT: "#0E6B6E",
+          tint: "#EDF7F7",
+        },
+        signal: {
+          DEFAULT: "#C84B11",
+          tint: "#FDF3EE",
+        },
+        rule: "#DCE1E6",
       },
     },
   },

@@ -54,6 +54,13 @@ export default function TracerPage() {
   }, [tracerToken]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlToken = new URLSearchParams(window.location.search).get("token");
+      if (urlToken) setTracerToken(urlToken.trim());
+    }
+  }, []);
+
+  useEffect(() => {
     load();
   }, [load, refreshTick]);
 
@@ -71,7 +78,7 @@ export default function TracerPage() {
 
     if (isOffline) {
       enqueueOffline({
-        label: `Survei Tracer ${period} bln (${workStatus})`,
+        label: `Survei tracer ${period} bln (${workStatus.toLowerCase()})`,
         endpoint: "/api/tracer",
         method: "POST",
         payload,
@@ -102,8 +109,8 @@ export default function TracerPage() {
     if (res.ok) {
       showToast(
         user?.role === "SEKOLAH"
-          ? "Audit sampel sekolah selesai dicatat."
-          : "Status kerja alumni berhasil dikonfirmasi."
+          ? "Audit sampel sekolah dicatat."
+          : "Status kerja alumni dikonfirmasi."
       );
       triggerRefresh();
     }
@@ -112,68 +119,69 @@ export default function TracerPage() {
   const canFillTracer = Boolean(user && ["LULUSAN", "SEKOLAH"].includes(user.role));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Tracer Study Alumni (3–24 Bulan)</h1>
-        <p className="text-xs text-slate-500 mt-1">
+    <div className="space-y-7 hero-enter">
+      <div className="space-y-1 border-b border-rule pb-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Tracer study alumni (3 sampai 24 bulan)</h1>
+        <p className="text-[13px] text-ink-muted max-w-[68ch]">
           {user?.role === "GALANGAN" || user?.role === "PELABUHAN"
-            ? "Verifikasi satu klik untuk laporan alumni yang mencantumkan perusahaan Anda sebagai tempat bekerja."
+            ? "Konfirmasi satu klik untuk klaim status kerja alumni yang mencantumkan perusahaan Anda."
             : user?.role === "SEKOLAH"
-            ? "Pemantauan respons alumni sekolah Anda, audit sampel 10%, serta bantu input survei bagi alumni sekolah Anda."
-            : "Pelaporan status kerja singkat bagi lulusan (tetap dapat diisi saat offline) beserta konfirmasi satu klik dari HRD mitra."}
+            ? "Pantau respons alumni sekolah Anda, lakukan audit sampel 10%, atau bantu catat survei alumni."
+            : "Survei singkat di bawah 3 menit yang tetap dapat dikirim saat perangkat offline dan diverifikasi satu klik oleh HRD mitra."}
         </p>
       </div>
 
       {isOffline && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3 text-xs text-amber-900">
-          <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />
-          <div>
-            <strong>Perangkat sedang offline.</strong> Formulir tetap dapat dikirim; data disimpan sementara di perangkat
-            dan akan terkirim otomatis ketika koneksi kembali tersedia.
-          </div>
+        <div className="bg-signal-tint border border-signal/35 rounded-[6px] p-4 flex items-center gap-3 text-xs text-ink">
+          <WifiOff className="w-4 h-4 text-signal shrink-0" />
+          <span>
+            <strong className="text-signal">Perangkat offline.</strong> Survei tetap dapat dikirim dan disimpan pada antrean lokal hingga koneksi kembali tersedia.
+          </span>
         </div>
       )}
 
       {offlineQueue.length > 0 && (
-        <div className="bg-white border border-amber-300 rounded-xl p-3.5 text-xs space-y-1 shadow-card">
-          <div className="font-semibold text-amber-900">
-            Menunggu sinkronisasi ({offlineQueue.length} laporan tersimpan di perangkat)
+        <div className="bg-hull border border-signal/40 rounded-[6px] p-4 text-xs space-y-1">
+          <div className="font-semibold text-signal">
+            Antrean lokal menunggu sinkronisasi ({offlineQueue.length})
           </div>
           {offlineQueue.map((q) => (
-            <div key={q.id} className="text-slate-600">
-              • {q.label} (disimpan {q.createdAt.slice(11, 19)})
+            <div key={q.id} className="text-ink-soft">
+              {q.label}, disimpan pukul {q.createdAt.slice(11, 19)}
             </div>
           ))}
         </div>
       )}
 
-      <div className={`grid grid-cols-1 ${canFillTracer ? "lg:grid-cols-3" : ""} gap-6`}>
-        {/* Left: Compact Tracer Form (Hanya untuk LULUSAN & SEKOLAH) */}
+      <div className={`grid grid-cols-1 ${canFillTracer ? "lg:grid-cols-12" : ""} gap-6`}>
         {canFillTracer && (
-          <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-4">
+          <section className="lg:col-span-4 bg-hull border border-rule rounded-[6px] p-5 space-y-4 h-fit">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                {user?.role === "SEKOLAH" ? "Bantu Input Survei Alumni" : "Isi Survei Singkat"}
+              <h2 className="text-sm font-semibold text-ink">
+                {user?.role === "SEKOLAH" ? "Bantu catat survei alumni" : "Isi survei singkat"}
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 {user?.role === "SEKOLAH"
-                  ? "Khusus kode tautan alumni dari sekolah Anda (mis. TR-SBY-001, TR-SBY-006, TR-SBY-011)."
-                  : "Estimasi waktu pengisian di bawah 3 menit."}
+                  ? "Khusus alumni terdaftar pada sekolah Anda."
+                  : "Lima pertanyaan ringkas, kurang dari 3 menit."}
               </p>
             </div>
             <form onSubmit={submitTracer} className="space-y-3 text-xs">
               {user?.role === "LULUSAN" ? (
-                <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between">
-                  <span className="text-slate-500">Kode Tautan Anda</span>
-                  <span className="font-mono font-semibold text-navy">{ownToken || "—"}</span>
+                <div className="bg-paper border border-rule rounded-[5px] px-3 py-2 flex items-center justify-between">
+                  <span className="text-ink-muted">Kode tautan Anda</span>
+                  <span className="font-mono font-semibold text-ink">{ownToken || "—"}</span>
                 </div>
               ) : (
                 <div>
-                  <label className="block font-medium text-slate-500 mb-1">Pilih Alumni Sekolah Anda</label>
+                  <label htmlFor="tr-grad" className="block font-medium text-ink-muted mb-1">
+                    Alumni sekolah Anda
+                  </label>
                   <select
+                    id="tr-grad"
                     value={tracerToken}
                     onChange={(e) => setTracerToken(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                    className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink"
                   >
                     {schoolGraduates.map((sg) => (
                       <option key={sg.id} value={sg.tracer_token}>
@@ -183,54 +191,67 @@ export default function TracerPage() {
                   </select>
                 </div>
               )}
+
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-medium text-slate-500 mb-1">Periode</label>
+                  <label htmlFor="tr-per" className="block font-medium text-ink-muted mb-1">
+                    Periode
+                  </label>
                   <select
+                    id="tr-per"
                     value={period}
                     onChange={(e) => setPeriod(Number(e.target.value))}
-                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                    className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink"
                   >
-                    <option value={3}>3 Bulan</option>
-                    <option value={6}>6 Bulan</option>
-                    <option value={12}>12 Bulan</option>
-                    <option value={24}>24 Bulan</option>
+                    <option value={3}>3 bulan</option>
+                    <option value={6}>6 bulan</option>
+                    <option value={12}>12 bulan</option>
+                    <option value={24}>24 bulan</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-500 mb-1">Status</label>
+                  <label htmlFor="tr-st" className="block font-medium text-ink-muted mb-1">
+                    Status
+                  </label>
                   <select
+                    id="tr-st"
                     value={workStatus}
                     onChange={(e) => setWorkStatus(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                    className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink"
                   >
                     <option value="BEKERJA">Bekerja</option>
                     <option value="WIRAUSAHA">Wirausaha</option>
-                    <option value="BELUM_BEKERJA">Belum Bekerja</option>
+                    <option value="BELUM_BEKERJA">Belum bekerja</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block font-medium text-slate-500 mb-1">Lama Tunggu Kerja (Bulan)</label>
+                <label htmlFor="tr-wait" className="block font-medium text-ink-muted mb-1">
+                  Lama tunggu memperoleh kerja (bulan)
+                </label>
                 <input
+                  id="tr-wait"
                   type="number"
                   step="0.5"
                   min="0"
                   max="24"
                   value={waitMonths}
                   onChange={(e) => setWaitMonths(Number(e.target.value))}
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
+                  className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink tabular-nums"
                 />
               </div>
 
               {workStatus === "BEKERJA" && (
                 <div>
-                  <label className="block font-medium text-slate-500 mb-1">Perusahaan Tempat Bekerja</label>
+                  <label htmlFor="tr-emp" className="block font-medium text-ink-muted mb-1">
+                    Perusahaan pemberi kerja
+                  </label>
                   <select
+                    id="tr-emp"
                     value={employerId}
                     onChange={(e) => setEmployerId(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                    className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink"
                   >
                     {employers.map((emp) => (
                       <option key={emp.id} value={emp.id}>
@@ -243,90 +264,89 @@ export default function TracerPage() {
 
               {workStatus === "WIRAUSAHA" && (
                 <div>
-                  <label className="block font-medium text-slate-500 mb-1">Nomor NIB Usaha</label>
+                  <label htmlFor="tr-nib" className="block font-medium text-ink-muted mb-1">
+                    Nomor NIB usaha
+                  </label>
                   <input
+                    id="tr-nib"
                     type="text"
                     placeholder="NIB-UMKM-..."
                     value={businessNib}
                     onChange={(e) => setBusinessNib(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
+                    className="w-full border border-rule rounded-[5px] px-2.5 py-2 bg-hull text-ink font-mono"
                   />
                 </div>
               )}
 
-              <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer pt-1">
+              <label className="flex items-center gap-2 font-medium text-ink cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={fieldMatched}
                   onChange={(e) => setFieldMatched(e.target.checked)}
                 />
-                Pekerjaan sesuai kompetensi jurusan maritim
+                Bidang kerja sesuai kompetensi maritim
               </label>
 
               <button
                 type="submit"
-                className={`w-full inline-flex items-center justify-center gap-1.5 font-semibold py-2.5 rounded-lg transition ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 font-medium py-2.5 rounded-[5px] active:translate-y-px transition ${
                   isOffline
-                    ? "bg-amber-600 text-white hover:bg-amber-700"
-                    : "bg-navy text-white hover:bg-navy-light"
+                    ? "bg-signal text-white hover:bg-[#A63D0D]"
+                    : "bg-ink text-white hover:bg-ink-soft"
                 }`}
               >
                 {isOffline ? <WifiOff className="w-4 h-4" /> : <Send className="w-4 h-4" />}
-                {isOffline ? "Simpan Sementara (Offline)" : "Kirim Laporan"}
+                {isOffline ? "Simpan ke antrean offline" : "Kirim laporan tracer"}
               </button>
             </form>
           </section>
         )}
 
-        {/* Right: Responses List & 1-Click Verification */}
-        <section
-          className={`${canFillTracer ? "lg:col-span-2" : ""} bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden`}
-        >
-          <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                Laporan Masuk &amp; Konfirmasi ({responses.length})
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Konfirmasi pemberi kerja memperbarui indikator kinerja wilayah secara langsung.
-              </p>
-            </div>
+        {/* Right: Responses Ledger */}
+        <section className={`${canFillTracer ? "lg:col-span-8" : ""} bg-hull border border-rule rounded-[6px] overflow-hidden`}>
+          <div className="px-5 py-4 border-b border-rule">
+            <h2 className="text-sm font-semibold text-ink">
+              Daftar laporan &amp; verifikasi ({responses.length})
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Konfirmasi HRD atau audit sampel sekolah langsung memperbarui capaian indikator wilayah.
+            </p>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-rule">
             {responses.map((r) => (
               <div
                 key={r.id}
-                className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70"
+                className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-paper/60 transition-colors"
               >
                 <div className="space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-900">{r.graduate_name}</span>
-                    <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                    <span className="font-semibold text-ink text-[13px]">{r.graduate_name}</span>
+                    <span className="text-[11px] text-ink-muted bg-paper border border-rule px-2 py-0.5 rounded-[4px]">
                       {r.period_months} bln
                     </span>
                     <span
-                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-[4px] ${
                         r.verification_status === "VERIFIED_HRD"
-                          ? "bg-emerald-50 text-emerald-700"
+                          ? "bg-harbor-tint text-harbor"
                           : r.verification_status === "AUDITED_SCHOOL"
-                          ? "bg-sky-50 text-sky-700"
-                          : "bg-amber-50 text-amber-800"
+                          ? "bg-paper border border-harbor/30 text-harbor"
+                          : "bg-signal-tint text-signal"
                       }`}
                     >
                       {r.verification_status === "VERIFIED_HRD"
                         ? "Terkonfirmasi HRD"
                         : r.verification_status === "AUDITED_SCHOOL"
-                        ? "Teraudit Sekolah"
-                        : "Menunggu Konfirmasi"}
+                        ? "Teraudit sekolah"
+                        : "Menunggu konfirmasi"}
                     </span>
                   </div>
-                  <div className="text-slate-600 tabular-nums">
-                    {r.work_status.replace("_", " ")} · {r.is_field_matched ? "Sesuai bidang" : "Lintas bidang"} ·
-                    Masa tunggu {r.wait_time_months} bln
+                  <div className="text-ink-soft tabular-nums">
+                    {r.work_status.replace("_", " ").toLowerCase()}, {r.is_field_matched ? "sesuai bidang" : "lintas bidang"}, masa tunggu {r.wait_time_months} bln
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    {r.employer_name_text || "—"} {r.business_nib ? `· ${r.business_nib}` : ""} · {r.school_name}
+                  <div className="text-[11px] text-ink-muted">
+                    {r.employer_name_text || "Belum bekerja"}
+                    {r.business_nib ? ` (${r.business_nib})` : ""} — {r.school_name}
                   </div>
                 </div>
 
@@ -336,10 +356,10 @@ export default function TracerPage() {
                     <button
                       type="button"
                       onClick={() => verifyOneClick(r.id)}
-                      className="inline-flex items-center gap-1.5 bg-tealmar text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-teal-800 transition shrink-0"
+                      className="inline-flex items-center gap-1.5 bg-harbor text-white text-xs font-medium px-3.5 py-2 rounded-[5px] hover:bg-[#0B5557] active:translate-y-px transition shrink-0"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      {user.role === "SEKOLAH" ? "Audit Sampel" : "Konfirmasi 1-Klik"}
+                      {user.role === "SEKOLAH" ? "Catat audit sampel" : "Konfirmasi status"}
                     </button>
                   )}
               </div>

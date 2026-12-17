@@ -76,6 +76,8 @@ export function ensureSeeded(forceReset = false): DatabaseSync {
     ["Andi Kurniawan", "andi.polibatam@maritim.id", "demo123", "LULUSAN", 5, "Batam", 0], // 16
     ["Taufik Ismail", "taufik.smk3@maritim.id", "demo123", "LULUSAN", 1, "Surabaya", 0], // 17
     ["Bayu Saputra", "bayu.gresik@maritim.id", "demo123", "LULUSAN", 2, "Gresik", 0], // 18
+    // Demo account #8: Unverified NIB shipyard to demonstrate US-03 Anti-Fiktif NIB rejection
+    ["Pak Eko Santoso (CV Galangan Pesisir — Belum Verified NIB)", "eko.belumnib@maritim.id", "demo123", "GALANGAN", 12, "Gresik", 1], // 19
   ];
   for (const u of demoUsers) userStmt.run(...u);
 

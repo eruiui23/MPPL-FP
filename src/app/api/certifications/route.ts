@@ -46,34 +46,22 @@ export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
 
-  if (!["LULUSAN", "SEKOLAH"].includes(user.role)) {
+  // Strict RBAC: ONLY LULUSAN can submit their own certification claim; SEKOLAH is read-only
+  if (user.role !== "LULUSAN" || !user.graduate_id) {
     return NextResponse.json(
-      { error: "Hanya Lulusan atau Admin Sekolah yang dapat mengajukan klaim sertifikat." },
+      { error: "Hanya Lulusan pemilik profil yang dapat mengajukan klaim sertifikat." },
       { status: 403 }
     );
   }
 
   const body = await req.json();
-  const gradId = user.role === "LULUSAN" ? user.graduate_id : Number(body.graduate_id);
+  const gradId = user.graduate_id;
   const certType = ALLOWED_CERT_TYPES.includes(body.cert_type) ? body.cert_type : "K3_MARITIM";
   const certNumber = String(body.cert_number || "").trim();
   const validUntil = String(body.valid_until || "2028-12-31").trim();
 
-  if (!gradId || !certNumber) {
-    return NextResponse.json({ error: "Lulusan dan nomor sertifikat wajib diisi." }, { status: 400 });
-  }
-
-  // Anti-IDOR check for SEKOLAH
-  if (user.role === "SEKOLAH") {
-    const targetGrad = db
-      .prepare("SELECT id, institution_id FROM graduate_profiles WHERE id = ?")
-      .get(gradId) as { id: number; institution_id: number } | undefined;
-    if (!targetGrad || targetGrad.institution_id !== user.institution_id) {
-      return NextResponse.json(
-        { error: "Akses ditolak: Sekolah hanya dapat mengajukan sertifikat untuk siswa sekolahnya sendiri." },
-        { status: 403 }
-      );
-    }
+  if (!certNumber) {
+    return NextResponse.json({ error: "Nomor sertifikat wajib diisi." }, { status: 400 });
   }
 
   const lsp = db.prepare("SELECT id FROM institutions WHERE type = 'LSP_BKI' LIMIT 1").get() as {

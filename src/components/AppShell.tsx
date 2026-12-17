@@ -4,12 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Anchor,
   BarChart3,
   Briefcase,
   Building2,
-  ChevronRight,
   ClipboardCheck,
+  Compass,
   GraduationCap,
   Lock,
   Menu,
@@ -28,7 +27,7 @@ type Role = DemoUser["role"];
 interface NavItem {
   href: string;
   label: string;
-  group: "Utama" | "Operasional" | "Tata Kelola";
+  section: "Ringkasan" | "Operasional" | "Tata kelola";
   icon: React.ComponentType<{ className?: string }>;
   roles: Role[];
 }
@@ -36,57 +35,57 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/",
-    label: "Ringkasan",
-    group: "Utama",
-    icon: Anchor,
+    label: "Ikhtisar koridor",
+    section: "Ringkasan",
+    icon: Compass,
     roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "LSP_BKI", "DISNAKER", "ADMIN"],
   },
   {
     href: "/dashboard",
-    label: "Analitik & Kesenjangan",
-    group: "Utama",
+    label: "Analitik kesenjangan",
+    section: "Ringkasan",
     icon: BarChart3,
     roles: ["SEKOLAH", "LSP_BKI", "DISNAKER", "ADMIN"],
   },
   {
     href: "/kompetensi",
-    label: "Kompetensi Lulusan",
-    group: "Operasional",
+    label: "Kompetensi lulusan",
+    section: "Operasional",
     icon: GraduationCap,
     roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "LSP_BKI", "ADMIN"],
   },
   {
     href: "/demand-pool",
-    label: "Proyeksi Tenaga Kerja",
-    group: "Operasional",
+    label: "Proyeksi tenaga kerja",
+    section: "Operasional",
     icon: Lock,
     roles: ["GALANGAN", "PELABUHAN", "DISNAKER", "ADMIN"],
   },
   {
     href: "/lowongan",
-    label: "Lowongan & Magang",
-    group: "Operasional",
+    label: "Lowongan & magang",
+    section: "Operasional",
     icon: Briefcase,
     roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"],
   },
   {
     href: "/sertifikasi",
     label: "Sertifikasi K3 & BKI",
-    group: "Operasional",
+    section: "Operasional",
     icon: ShieldCheck,
     roles: ["LULUSAN", "SEKOLAH", "LSP_BKI"],
   },
   {
     href: "/tracer",
-    label: "Tracer Study",
-    group: "Operasional",
+    label: "Tracer study",
+    section: "Operasional",
     icon: ClipboardCheck,
     roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"],
   },
   {
     href: "/audit",
-    label: "Mitra & Log Aktivitas",
-    group: "Tata Kelola",
+    label: "Mitra & log aktivitas",
+    section: "Tata kelola",
     icon: Building2,
     roles: ["DISNAKER", "ADMIN"],
   },
@@ -103,24 +102,34 @@ const DEFAULT_ROUTE_BY_ROLE: Record<Role, string> = {
 };
 
 const ROLE_LABEL: Record<Role, string> = {
-  LULUSAN: "Lulusan / Talenta",
-  SEKOLAH: "SMK & Kampus Vokasi",
-  GALANGAN: "Galangan Kapal",
-  PELABUHAN: "Operator Pelabuhan",
-  LSP_BKI: "LSP & BKI",
+  LULUSAN: "Lulusan vokasi",
+  SEKOLAH: "SMK & kampus vokasi",
+  GALANGAN: "Galangan kapal",
+  PELABUHAN: "Operator pelabuhan",
+  LSP_BKI: "Asesor LSP & BKI",
   DISNAKER: "Dinas Tenaga Kerja",
-  ADMIN: "Sekretariat Konsorsium",
+  ADMIN: "Sekretariat konsorsium",
 };
 
-const ROLE_DOT: Record<Role, string> = {
-  LULUSAN: "bg-sky-500",
-  SEKOLAH: "bg-emerald-500",
-  GALANGAN: "bg-amber-500",
-  PELABUHAN: "bg-indigo-500",
-  LSP_BKI: "bg-teal-500",
-  DISNAKER: "bg-violet-500",
-  ADMIN: "bg-rose-500",
+const ROLE_ACCENT: Record<Role, string> = {
+  LULUSAN: "bg-sky-700",
+  SEKOLAH: "bg-harbor",
+  GALANGAN: "bg-signal",
+  PELABUHAN: "bg-ink",
+  LSP_BKI: "bg-emerald-700",
+  DISNAKER: "bg-slate-700",
+  ADMIN: "bg-amber-700",
 };
+
+function PlimsollMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <rect width="28" height="28" rx="4" fill="#0D1F2D" />
+      <circle cx="14" cy="14" r="6.25" stroke="#FFFFFF" strokeWidth="1.75" />
+      <line x1="5" y1="14" x2="23" y2="14" stroke="#C84B11" strokeWidth="2" />
+    </svg>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -163,45 +172,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const groups: Array<"Utama" | "Operasional" | "Tata Kelola"> = ["Utama", "Operasional", "Tata Kelola"];
+  const sections: Array<"Ringkasan" | "Operasional" | "Tata kelola"> = [
+    "Ringkasan",
+    "Operasional",
+    "Tata kelola",
+  ];
 
-  const renderSidebarNav = () => (
-    <div className="flex flex-col h-full">
-      {/* Brand */}
-      <div className="px-5 py-5 border-b border-slate-200/80 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 group" onClick={() => setMobileMenuOpen(false)}>
-          <div className="w-9 h-9 rounded-lg bg-navy flex items-center justify-center shadow-sm group-hover:bg-navy-light transition">
-            <Anchor className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <div className="text-[15px] font-bold tracking-tight text-navy leading-none">
+  const renderSidebar = () => (
+    <div className="flex flex-col h-full bg-hull">
+      <div className="px-5 h-14 border-b border-rule flex items-center justify-between">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <PlimsollMark />
+          <div className="leading-tight">
+            <div className="text-[15px] font-semibold tracking-tight text-ink">
               MaritimTerampil
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              Koridor Surabaya · Gresik · Batam
-            </div>
+            <div className="text-[11px] text-ink-muted">Surabaya, Gresik, Batam</div>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 text-slate-500 hover:text-slate-800"
-          aria-label="Tutup menu"
+          className="lg:hidden p-1.5 text-ink-muted hover:text-ink"
+          aria-label="Tutup navigasi"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Grouped Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {groups.map((grp) => {
-          const items = visibleNav.filter((i) => i.group === grp);
+      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+        {sections.map((sec) => {
+          const items = visibleNav.filter((i) => i.section === sec);
           if (items.length === 0) return null;
           return (
-            <div key={grp} className="space-y-1">
-              <div className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                {grp}
-              </div>
+            <div key={sec} className="space-y-1">
+              <div className="px-3 pb-1 text-[11px] font-medium text-ink-muted">{sec}</div>
               {items.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
@@ -210,13 +219,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition ${
+                    className={`relative flex items-center gap-2.5 px-3 py-2 rounded-[5px] text-[13px] transition-colors ${
                       active
-                        ? "bg-navy text-white shadow-sm"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        ? "bg-[#EDF1F4] text-ink font-semibold"
+                        : "text-ink-soft hover:bg-paper hover:text-ink font-normal"
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${active ? "text-teal-300" : "text-slate-400"}`} />
+                    {active && (
+                      <span
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-harbor"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? "text-harbor" : "text-ink-muted"}`} />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 );
@@ -226,34 +241,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Account / Role Switcher Footer */}
-      <div className="p-3.5 border-t border-slate-200/80 bg-slate-50/70 space-y-2.5">
+      {/* Active Account Footer */}
+      <div className="p-4 border-t border-rule bg-paper/70 space-y-3">
         {user && (
-          <div className="px-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-              <span className={`w-2 h-2 rounded-full ${ROLE_DOT[user.role]}`} />
-              {ROLE_LABEL[user.role]}
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+              <span className={`w-2 h-2 rounded-full ${ROLE_ACCENT[user.role]}`} />
+              <span>{ROLE_LABEL[user.role]}</span>
             </div>
-            <div className="text-xs font-semibold text-slate-900 truncate mt-0.5">{user.name}</div>
-            <div className="text-[11px] text-slate-500 truncate">
-              {user.institution_name} · {user.city}
+            <div className="text-[13px] font-semibold text-ink truncate">{user.name}</div>
+            <div className="text-[11px] text-ink-muted truncate">
+              {user.institution_name} ({user.city})
             </div>
           </div>
         )}
 
         <div>
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1 px-1">
-            Ganti Akun Aktif
+          <label htmlFor="role-switcher" className="block text-[11px] font-medium text-ink-muted mb-1">
+            Akun aktif
           </label>
           <select
-            aria-label="Ganti Akun Aktif"
+            id="role-switcher"
             value={user?.id || ""}
             onChange={(e) => handleRoleChange(Number(e.target.value))}
-            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy cursor-pointer"
+            className="w-full bg-hull border border-rule rounded-[5px] px-2.5 py-1.5 text-xs font-medium text-ink hover:border-ink-muted cursor-pointer transition-colors"
           >
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
-                {ROLE_LABEL[acc.role]} — {acc.name.split(" (")[0]}
+                {ROLE_LABEL[acc.role]}: {acc.name.split(" (")[0]}
               </option>
             ))}
           </select>
@@ -263,55 +278,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-canvas text-slate-900">
-      {/* Desktop Left Sidebar */}
-      <aside className="no-print hidden lg:block w-64 shrink-0 bg-white border-r border-slate-200/90 sticky top-0 h-screen">
-        {renderSidebarNav()}
+    <div className="min-h-screen flex bg-paper text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-ink focus:text-white focus:px-3 focus:py-2 focus:rounded-[5px] focus:text-xs"
+      >
+        Lompat ke konten utama
+      </a>
+
+      {/* Desktop Sidebar */}
+      <aside className="no-print hidden lg:block w-[248px] shrink-0 border-r border-rule sticky top-0 h-screen">
+        {renderSidebar()}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-ink/40"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl z-10">
-            {renderSidebarNav()}
+          <aside className="relative w-72 max-w-[85vw] h-full border-r border-rule z-10">
+            {renderSidebar()}
           </aside>
         </div>
       )}
 
-      {/* Right Workspace Column */}
+      {/* Workspace Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Clean Top Workspace Header */}
-        <header className="no-print sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/80">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <header className="no-print sticky top-0 z-20 bg-paper/95 backdrop-blur border-b border-rule">
+          <div className="max-w-[1120px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-1.5 -ml-1.5 rounded-md text-slate-600 hover:bg-slate-100"
+                className="lg:hidden p-1.5 -ml-1.5 rounded-[5px] text-ink-soft hover:bg-hull border border-transparent hover:border-rule"
                 aria-label="Buka navigasi"
+                aria-expanded={mobileMenuOpen}
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 truncate">
-                <span className="hidden sm:inline font-medium text-slate-400">MaritimTerampil</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-300 hidden sm:inline" />
-                <span className="font-semibold text-slate-800 truncate">
-                  {currentNav?.label || "Portal Ekosistem"}
-                </span>
-              </div>
+              <span className="text-[13px] font-medium text-ink truncate">
+                {currentNav?.label || "MaritimTerampil"}
+              </span>
             </div>
 
-            {/* Utility Controls */}
             <div className="flex items-center gap-2">
               {offlineQueue.length > 0 && (
                 <button
                   type="button"
                   onClick={syncOfflineQueue}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-tealmar text-white hover:bg-teal-800 transition shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[5px] text-xs font-medium bg-harbor text-white hover:bg-[#0B5557] active:translate-y-px transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Sinkronkan ({offlineQueue.length})
@@ -321,17 +338,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setSimulatedOffline(!simulatedOffline)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] text-xs font-medium border active:translate-y-px transition ${
                   isOffline
-                    ? "bg-amber-50 text-amber-900 border-amber-300"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    ? "bg-signal-tint text-signal border-signal/40"
+                    : "bg-hull text-ink-soft border-rule hover:border-ink-muted"
                 }`}
-                title="Ubah status jaringan untuk menguji penyimpanan offline"
+                title="Ubah status jaringan untuk menguji antrean penyimpanan lokal"
               >
                 {isOffline ? (
-                  <WifiOff className="w-3.5 h-3.5 text-amber-600" />
+                  <WifiOff className="w-3.5 h-3.5 text-signal" />
                 ) : (
-                  <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                  <Wifi className="w-3.5 h-3.5 text-harbor" />
                 )}
                 <span className="hidden sm:inline">{isOffline ? "Offline" : "Terhubung"}</span>
               </button>
@@ -339,60 +356,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={resetDemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] text-xs font-medium text-ink-muted hover:text-ink hover:bg-hull border border-transparent hover:border-rule active:translate-y-px transition"
                 title="Kembalikan data awal"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Reset Data</span>
+                <span className="hidden md:inline">Reset data</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Main Content */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <main id="main-content" className="flex-1 max-w-[1120px] w-full mx-auto px-5 sm:px-8 py-7 sm:py-9">
           {isCurrentRouteAllowed ? (
             children
           ) : (
-            <div className="max-w-md mx-auto mt-12 bg-white border border-slate-200 rounded-xl p-6 shadow-card text-center space-y-3">
-              <div className="w-11 h-11 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto">
-                <ShieldAlert className="w-5 h-5 text-amber-700" />
+            <div className="max-w-md mx-auto mt-12 bg-hull border border-rule rounded-[6px] p-6 space-y-3">
+              <div className="flex items-center gap-2 text-signal font-semibold text-sm">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>Halaman tidak tersedia untuk peran ini</span>
               </div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Akses Terbatas untuk {user ? ROLE_LABEL[user.role] : "Akun Ini"}
-              </h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Halaman ini tidak termasuk dalam kewenangan peran Anda saat ini. Silakan kembali ke menu utama
-                atau pilih akun institusi yang sesuai di bilah samping.
+              <p className="text-[13px] text-ink-muted leading-relaxed">
+                Akun {user ? ROLE_LABEL[user.role] : "Anda"} tidak memiliki wewenang pada halaman ini.
+                Pilih menu yang tersedia di bilah navigasi atau ganti akun aktif.
               </p>
-              <div className="pt-2 flex justify-center gap-2">
+              <div className="pt-2 flex gap-2">
                 <Link
                   href={user ? DEFAULT_ROUTE_BY_ROLE[user.role] : "/"}
-                  className="bg-navy text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-navy-light transition"
+                  className="bg-ink text-white text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-ink-soft transition"
                 >
-                  Ke Halaman Utama Saya
+                  Buka halaman utama saya
                 </Link>
                 <Link
                   href="/"
-                  className="bg-white border border-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-slate-50 transition"
+                  className="bg-hull border border-rule text-ink text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-paper transition"
                 >
-                  Ringkasan
+                  Ke ikhtisar
                 </Link>
               </div>
             </div>
           )}
         </main>
 
-        {/* Subtle Footer */}
-        <footer className="no-print border-t border-slate-200/70 py-4 px-6 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2 max-w-6xl w-full mx-auto">
-          <span>© 2026 Konsorsium MaritimTerampil — Surabaya, Gresik &amp; Batam</span>
-          <span>Standar SKKNI · Kepatuhan UU PDP No. 27/2022 · Insentif PP No. 45/2019</span>
+        <footer className="no-print border-t border-rule py-4 px-5 sm:px-8 max-w-[1120px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+          <span>Konsorsium MaritimTerampil — Koridor Surabaya, Gresik, dan Batam</span>
+          <span>SKKNI Perkapalan, UU PDP No. 27/2022, dan PP No. 45/2019</span>
         </footer>
       </div>
 
-      {/* Toast */}
       {toast && (
-        <div className="no-print fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 text-xs leading-relaxed">
+        <div
+          role="status"
+          className="no-print fixed bottom-5 right-5 z-50 max-w-sm bg-ink text-white px-4 py-3 rounded-[6px] border border-ink-soft shadow-lg text-xs leading-relaxed"
+        >
           {toast}
         </div>
       )}

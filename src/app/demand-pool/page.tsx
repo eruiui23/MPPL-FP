@@ -69,7 +69,7 @@ export default function DemandPoolPage() {
     });
     const d = await res.json();
     if (res.ok) {
-      showToast("Proyeksi kebutuhan tenaga kerja tersimpan di ruang privat perusahaan.");
+      showToast("Proyeksi kebutuhan tenaga kerja disimpan pada ruang privat perusahaan.");
       triggerRefresh();
     } else {
       showToast(d.error || "Gagal menyimpan proyeksi.");
@@ -77,65 +77,72 @@ export default function DemandPoolPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Proyeksi Kebutuhan Tenaga Kerja</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Perencanaan kebutuhan SDM industri secara rahasia dengan agregasi anonim lintas perusahaan.
+    <div className="space-y-7 hero-enter">
+      <div className="space-y-1 border-b border-rule pb-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Proyeksi tenaga kerja</h1>
+        <p className="text-[13px] text-ink-muted max-w-[68ch]">
+          Rencana kebutuhan SDM perusahaan disimpan terisolasi per mitra dan hanya diagregasikan secara
+          anonim ketika sedikitnya lima perusahaan berkontribusi pada kompetensi yang sama.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Private Company Space */}
-        <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+      {/* Unified Split Registry Container */}
+      <div className="bg-hull border border-rule rounded-[6px] grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-rule">
+        {/* Left: Private Company Partition */}
+        <section className="p-5 sm:p-6 space-y-5">
+          <div className="flex items-start justify-between gap-2 pb-3 border-b border-rule">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <EyeOff className="w-4 h-4 text-slate-500" />
-                Catatan Proyeksi Privat
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                <EyeOff className="w-4 h-4 text-ink-muted" />
+                Ruang privat perusahaan
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">{user?.institution_name}</p>
+              <p className="text-xs text-ink-muted mt-0.5">{user?.institution_name}</p>
             </div>
-            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
-              Terisolasi per Mitra
+            <span className="text-[11px] font-medium text-ink-muted bg-paper border border-rule px-2 py-0.5 rounded-[4px]">
+              Partisi terisolasi
             </span>
           </div>
 
           {!canInput ? (
-            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-6 text-center space-y-2">
-              <Lock className="w-6 h-6 text-slate-400 mx-auto" />
-              <div className="text-sm font-semibold text-slate-800">Rincian Proyeksi Dilindungi</div>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
-                Data proyeksi tenaga kerja per perusahaan bersifat rahasia dan hanya dapat diakses oleh akun
-                Galangan Kapal atau Operator Pelabuhan pemiliknya. Anda tetap dapat memantau ringkasan agregat
-                anonim di sisi kanan.
+            <div className="privacy-hatch border border-rule rounded-[5px] p-6 text-center space-y-2">
+              <Lock className="w-5 h-5 text-ink-muted mx-auto" />
+              <div className="text-sm font-semibold text-ink">Rincian proyeksi tidak dapat diakses</div>
+              <p className="text-xs text-ink-muted leading-relaxed max-w-sm mx-auto">
+                Data proyeksi tenaga kerja per perusahaan bersifat rahasia bagi Galangan Kapal dan Operator
+                Pelabuhan pemiliknya. Anda tetap dapat membaca agregat anonim di sisi kanan.
               </p>
             </div>
           ) : (
             <>
-              <form onSubmit={submitForecast} className="space-y-3 bg-slate-50/80 p-4 rounded-xl border border-slate-200/80">
-                <div className="text-xs font-semibold text-slate-800">Tambah Rencana Kebutuhan Kuartalan</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <form onSubmit={submitForecast} className="space-y-3 bg-paper p-4 rounded-[5px] border border-rule">
+                <div className="text-xs font-semibold text-ink">Catat kebutuhan kuartalan</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Kompetensi SKKNI</label>
+                    <label htmlFor="dp-comp" className="block text-xs font-medium text-ink-muted mb-1">
+                      Kompetensi SKKNI
+                    </label>
                     <select
+                      id="dp-comp"
                       value={compId}
                       onChange={(e) => setCompId(Number(e.target.value))}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+                      className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
                     >
                       {competencies.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.code} — {c.name}
+                          {c.code} - {c.name}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Periode Kuartal</label>
+                    <label htmlFor="dp-qtr" className="block text-xs font-medium text-ink-muted mb-1">
+                      Kuartal
+                    </label>
                     <select
+                      id="dp-qtr"
                       value={quarter}
                       onChange={(e) => setQuarter(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+                      className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
                     >
                       <option value="2027-Q1">2027-Q1</option>
                       <option value="2027-Q2">2027-Q2</option>
@@ -144,56 +151,59 @@ export default function DemandPoolPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Estimasi Kebutuhan</label>
+                    <label htmlFor="dp-cnt" className="block text-xs font-medium text-ink-muted mb-1">
+                      Jumlah tenaga kerja
+                    </label>
                     <input
+                      id="dp-cnt"
                       type="number"
                       min={1}
                       max={200}
                       value={headcount}
                       onChange={(e) => setHeadcount(Number(e.target.value))}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+                      className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink tabular-nums"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                      Catatan Internal (Tidak Pernah Ditampilkan ke Pihak Lain)
+                    <label htmlFor="dp-note" className="block text-xs font-medium text-ink-muted mb-1">
+                      Catatan internal perusahaan (tidak dipublikasikan)
                     </label>
                     <input
+                      id="dp-note"
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+                      className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 bg-navy text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-navy-light transition"
+                  className="inline-flex items-center gap-1.5 bg-ink text-white text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-ink-soft active:translate-y-px transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Simpan ke Ruang Privat
+                  Simpan proyeksi
                 </button>
               </form>
 
-              <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-slate-700">
-                  Daftar Proyeksi Internal ({myForecasts.length})
-                </div>
+              <div className="divide-y divide-rule border-t border-rule">
                 {myForecasts.map((f) => (
-                  <div key={f.id} className="border border-slate-200/90 rounded-lg p-3.5 text-xs space-y-1.5">
-                    <div className="flex justify-between items-start gap-2">
+                  <div key={f.id} className="py-3.5 text-xs space-y-1">
+                    <div className="flex justify-between items-baseline gap-2">
                       <div>
-                        <span className="font-mono text-[10px] text-slate-500 mr-1.5">{f.competency_code}</span>
-                        <span className="font-semibold text-slate-900">{f.competency_name}</span>
+                        <span className="font-mono text-[11px] text-ink-muted mr-1.5">{f.competency_code}</span>
+                        <span className="font-semibold text-ink">{f.competency_name}</span>
                       </div>
-                      <span className="font-bold text-navy tabular-nums shrink-0">{f.headcount_needed} orang</span>
+                      <span className="font-semibold text-ink tabular-nums shrink-0">
+                        {f.headcount_needed} org
+                      </span>
                     </div>
-                    <div className="text-[11px] text-slate-500">
-                      {f.quarter} · {f.city}
+                    <div className="text-ink-muted">
+                      {f.quarter}, {f.city}
                     </div>
                     {f.notes_private && (
-                      <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/70 px-2.5 py-1.5 rounded">
-                        Catatan internal: {f.notes_private}
+                      <div className="text-ink-soft bg-paper px-2.5 py-1.5 rounded-[4px] border border-rule/70">
+                        Catatan privat: {f.notes_private}
                       </div>
                     )}
                   </div>
@@ -203,50 +213,47 @@ export default function DemandPoolPage() {
           )}
         </section>
 
-        {/* Right: Anonymized Aggregate Pool */}
-        <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        {/* Right: Public Anonymized Aggregate */}
+        <section className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-2 pb-3 border-b border-rule">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-tealmar" />
-                Ringkasan Agregat Anonim
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-harbor" />
+                Agregat anonim lintas perusahaan
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Angka kolektif terbuka bila minimal 5 perusahaan berkontribusi
+              <p className="text-xs text-ink-muted mt-0.5">
+                Identitas penyumbang tidak pernah ditampilkan pada agregasi
               </p>
             </div>
-            <span className="text-[11px] font-medium text-tealmar bg-tealmar-light border border-teal-200/70 px-2.5 py-0.5 rounded-full">
-              k-Anonymity ≥ 5
+            <span className="text-[11px] font-medium text-harbor bg-harbor-tint border border-harbor/25 px-2 py-0.5 rounded-[4px]">
+              Ambang k ≥ 5
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="divide-y divide-rule">
             {publicAggs.map((a) => (
               <div
                 key={a.competency_id}
-                className={`rounded-lg border p-3.5 text-xs flex items-center justify-between gap-3 ${
-                  a.privacy_locked
-                    ? "bg-slate-50 border-dashed border-amber-300/80"
-                    : "bg-white border-slate-200/90"
+                className={`py-3.5 px-3 -mx-3 rounded-[4px] text-xs flex items-center justify-between gap-3 ${
+                  a.privacy_locked ? "privacy-hatch" : ""
                 }`}
               >
                 <div className="space-y-0.5">
-                  <div className="font-semibold text-slate-900">
-                    <span className="font-mono text-[10px] text-slate-400 mr-1.5">{a.code}</span>
+                  <div className="font-semibold text-ink">
+                    <span className="font-mono text-[11px] text-ink-muted mr-1.5">{a.code}</span>
                     {a.name}
                   </div>
-                  <div className="text-[11px] text-slate-500 tabular-nums">
-                    {a.company_count} perusahaan berkontribusi (ambang ≥ {a.k_threshold}) · Pasokan{" "}
-                    {a.supply_graduates} lulusan
+                  <div className="text-ink-muted tabular-nums">
+                    {a.company_count} perusahaan (minimal {a.k_threshold}), pasokan {a.supply_graduates} lulusan
                   </div>
                 </div>
                 {a.privacy_locked ? (
-                  <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 font-medium px-2.5 py-1 rounded-md shrink-0 text-[11px]">
+                  <span className="inline-flex items-center gap-1 bg-hull text-signal border border-signal/35 font-medium px-2.5 py-1 rounded-[4px] shrink-0 text-[11px]">
                     <Lock className="w-3 h-3" />
                     Ditahan
                   </span>
                 ) : (
-                  <span className="bg-navy text-white font-semibold px-3 py-1 rounded-md shrink-0 tabular-nums">
+                  <span className="bg-ink text-white font-semibold px-3 py-1 rounded-[4px] shrink-0 tabular-nums">
                     {a.total_demand} org
                   </span>
                 )}

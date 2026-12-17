@@ -48,18 +48,27 @@ export default function KompetensiPage() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/graduates", { cache: "no-store" });
+      if (res.status === 403) {
+        const d = await res.json();
+        setRestricted(true);
+        setMessage(d.error || "Akses data pribadi dibatasi.");
+        setGraduates([]);
+        return;
+      }
       if (res.ok) {
         const d = await res.json();
         setRestricted(Boolean(d.restricted));
         setMessage(d.message || "");
         setCompetencies(d.competencies || []);
         setGraduates(d.graduates || []);
-        if (d.graduates?.length && !selectedGrad) {
-          setSelectedGrad(d.graduates[0].id);
+        if (d.graduates?.length) {
+          setSelectedGrad((prev) =>
+            d.graduates.some((g: Graduate) => g.id === prev) ? prev : d.graduates[0].id
+          );
         }
       }
     } catch {}
-  }, [selectedGrad]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -77,7 +86,7 @@ export default function KompetensiPage() {
       }),
     });
     if (res.ok) {
-      showToast("Kompetensi berhasil disimpan ke profil lulusan.");
+      showToast("Kompetensi ditambahkan ke profil lulusan.");
       triggerRefresh();
     } else {
       const e = await res.json();
@@ -98,10 +107,13 @@ export default function KompetensiPage() {
     if (res.ok) {
       showToast(
         !g.consent_visible
-          ? "Profil kini terbuka untuk pencarian mitra industri."
-          : "Profil disembunyikan dari pencarian publik sesuai preferensi UU PDP."
+          ? "Profil dibuka untuk pencarian mitra industri."
+          : "Profil disembunyikan sesuai preferensi UU PDP."
       );
       triggerRefresh();
+    } else {
+      const e = await res.json();
+      showToast(e.error || "Gagal memperbarui preferensi privasi.");
     }
   };
 
@@ -114,7 +126,7 @@ export default function KompetensiPage() {
     const d = await res.json();
     if (res.ok) {
       setCsvResult({ imported: d.imported, errors: d.errors || [] });
-      showToast(`Impor selesai: ${d.imported} data masuk, ${d.errors?.length || 0} baris perlu perbaikan.`);
+      showToast(`Impor selesai: ${d.imported} data masuk, ${d.errors?.length || 0} baris ditolak.`);
       triggerRefresh();
     } else {
       showToast(d.error || "Gagal memproses berkas CSV.");
@@ -122,12 +134,12 @@ export default function KompetensiPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Kompetensi &amp; Data Lulusan</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Pemetaan unit kompetensi SKKNI perkapalan, keahlian lokal galangan, dan pengelolaan data lulusan.
+    <div className="space-y-7 hero-enter">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-5">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Kompetensi lulusan</h1>
+          <p className="text-[13px] text-ink-muted max-w-[66ch]">
+            Pemetaan unit kompetensi standar SKKNI perkapalan, keahlian lokal galangan, dan pengelolaan profil lulusan.
           </p>
         </div>
 
@@ -135,33 +147,31 @@ export default function KompetensiPage() {
           <button
             type="button"
             onClick={() => setShowCsvPanel((v) => !v)}
-            className="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-slate-50 shadow-card transition"
+            className="inline-flex items-center gap-2 bg-hull border border-rule text-ink text-xs font-medium px-3.5 py-2 rounded-[5px] hover:border-ink-muted active:translate-y-px transition"
           >
-            <FileSpreadsheet className="w-4 h-4 text-tealmar" />
-            {showCsvPanel ? "Tutup Panel Impor CSV" : "Impor Massal CSV"}
+            <FileSpreadsheet className="w-4 h-4 text-harbor" />
+            {showCsvPanel ? "Tutup impor CSV" : "Impor massal CSV"}
           </button>
         )}
       </div>
 
       {restricted && (
-        <div className="bg-white border border-amber-200 rounded-xl p-5 shadow-card flex items-start gap-3 text-xs text-slate-700">
-          <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <div className="bg-hull border border-signal/40 rounded-[6px] p-5 flex items-start gap-3 text-xs">
+          <Lock className="w-4 h-4 text-signal shrink-0 mt-0.5" />
           <div>
-            <div className="font-semibold text-slate-900">Akses Data Pribadi Dibatasi</div>
-            <p className="mt-0.5 text-slate-500">{message}</p>
+            <div className="font-semibold text-ink">Akses data pribadi dibatasi</div>
+            <p className="mt-1 text-ink-muted">{message}</p>
           </div>
         </div>
       )}
 
-      {/* Bulk CSV Import Panel (Khusus SEKOLAH) */}
+      {/* CSV Import Drawer (SEKOLAH only) */}
       {showCsvPanel && user?.role === "SEKOLAH" && (
-        <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-3.5">
+        <section className="bg-hull border border-rule rounded-[6px] p-5 space-y-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Unggah Data Lulusan via CSV</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Kolom wajib: <code>nama,nim_nisn,jurusan,tahun_lulus,kota,kode_skkni</code> (pisahkan beberapa kode
-              dengan titik koma <code>;</code>). Baris tidak valid akan dilaporkan per nomor baris tanpa membatalkan
-              baris yang benar.
+            <h2 className="text-sm font-semibold text-ink">Unggah data lulusan lewat CSV</h2>
+            <p className="text-xs text-ink-muted mt-1">
+              Urutan kolom: <code className="font-mono text-ink">nama,nim_nisn,jurusan,tahun_lulus,kota,kode_skkni</code> (pisahkan beberapa kode kompetensi dengan <code className="font-mono">;</code>). Baris bermasalah akan dilaporkan tanpa menggagalkan baris valid.
             </p>
           </div>
 
@@ -169,37 +179,37 @@ export default function KompetensiPage() {
             rows={4}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            className="w-full font-mono text-xs border border-slate-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-navy/15 focus:border-navy bg-slate-50/70"
+            className="w-full font-mono text-xs border border-rule rounded-[5px] p-3 bg-paper text-ink"
           />
 
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={importCsv}
-              className="inline-flex items-center gap-1.5 bg-navy text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-navy-light transition"
+              className="inline-flex items-center gap-1.5 bg-ink text-white text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-ink-soft active:translate-y-px transition"
             >
               <Upload className="w-3.5 h-3.5" />
-              Validasi &amp; Impor Data
+              Validasi dan impor
             </button>
             <button
               type="button"
               onClick={() => setCsvText(SAMPLE_CSV)}
-              className="text-xs text-slate-500 hover:text-slate-800"
+              className="text-xs text-ink-muted hover:text-ink underline underline-offset-2"
             >
-              Gunakan contoh templat
+              Muat contoh templat
             </button>
           </div>
 
           {csvResult && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1.5">
-              <div className="font-semibold text-emerald-700">
-                {csvResult.imported} data lulusan valid berhasil ditambahkan.
+            <div className="border-t border-rule pt-3 text-xs space-y-1.5">
+              <div className="font-medium text-harbor">
+                {csvResult.imported} lulusan valid berhasil masuk ke basis data.
               </div>
               {csvResult.errors.length > 0 && (
-                <div className="text-rose-700 space-y-1">
-                  <div className="font-semibold">{csvResult.errors.length} baris dilewati karena kesalahan format:</div>
+                <div className="text-signal space-y-1">
+                  <div className="font-medium">{csvResult.errors.length} baris dilewati:</div>
                   {csvResult.errors.map((err, i) => (
-                    <div key={i} className="pl-3 text-rose-600">
+                    <div key={i} className="pl-3">
                       Baris {err.row}: {err.reason}
                     </div>
                   ))}
@@ -210,16 +220,19 @@ export default function KompetensiPage() {
         </section>
       )}
 
-      {/* Add Competency Form (Khusus LULUSAN & SEKOLAH) */}
+      {/* Add Competency Bar (LULUSAN & SEKOLAH only) */}
       {user && ["LULUSAN", "SEKOLAH"].includes(user.role) && graduates.length > 0 && (
-        <section className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-wrap items-end gap-3">
+        <section className="bg-hull border border-rule rounded-[6px] p-4 flex flex-wrap items-end gap-3">
           {user.role !== "LULUSAN" && (
             <div className="flex-1 min-w-[180px]">
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Nama Lulusan</label>
+              <label htmlFor="select-grad" className="block text-xs font-medium text-ink-muted mb-1">
+                Lulusan
+              </label>
               <select
+                id="select-grad"
                 value={selectedGrad || graduates[0]?.id}
                 onChange={(e) => setSelectedGrad(Number(e.target.value))}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+                className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
               >
                 {graduates.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -230,27 +243,31 @@ export default function KompetensiPage() {
             </div>
           )}
           <div className="flex-1 min-w-[230px]">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">
-              Unit Kompetensi (SKKNI / Keahlian Lokal)
+            <label htmlFor="select-comp" className="block text-xs font-medium text-ink-muted mb-1">
+              Unit kompetensi (SKKNI atau keahlian lokal)
             </label>
             <select
+              id="select-comp"
               value={selectedComp}
               onChange={(e) => setSelectedComp(Number(e.target.value))}
-              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+              className="w-full border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
             >
               {competencies.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.is_local_tag ? `[Lokal] ${c.name}` : `${c.code} — ${c.name}`}
+                  {c.is_local_tag ? `[Lokal] ${c.name}` : `${c.code} - ${c.name}`}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Tingkat</label>
+            <label htmlFor="select-level" className="block text-xs font-medium text-ink-muted mb-1">
+              Tingkat
+            </label>
             <select
+              id="select-level"
               value={selectedLevel}
               onChange={(e) => setSelectedLevel(e.target.value)}
-              className="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+              className="border border-rule rounded-[5px] px-2.5 py-2 text-xs bg-hull text-ink"
             >
               <option value="DASAR">Dasar</option>
               <option value="MENENGAH">Menengah</option>
@@ -259,100 +276,99 @@ export default function KompetensiPage() {
           </div>
           <button
             type="button"
-            onClick={() => addComp(selectedGrad || graduates[0].id)}
-            className="inline-flex items-center gap-1.5 bg-navy text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-navy-light transition"
+            onClick={() => addComp(user.role === "LULUSAN" ? graduates[0].id : selectedGrad || graduates[0].id)}
+            className="inline-flex items-center gap-1.5 bg-ink text-white text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-ink-soft active:translate-y-px transition"
           >
             <Plus className="w-3.5 h-3.5" />
-            Tambahkan
+            Tambah kompetensi
           </button>
         </section>
       )}
 
-      {/* Graduates Directory */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {graduates.map((g) => (
-          <div key={g.id} className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card space-y-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-semibold text-slate-900 text-sm">{g.full_name}</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  {g.school_name} · {g.major} ({g.graduation_year})
+      {/* Structured Ledger Directory (Hairline rows instead of identical floating cards) */}
+      {!restricted && (
+        <section className="bg-hull border border-rule rounded-[6px] divide-y divide-rule">
+          {graduates.map((g) => (
+            <div key={g.id} className="p-5 hover:bg-paper/50 transition-colors space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="text-sm font-semibold text-ink">{g.full_name}</span>
+                    <span className="font-mono text-xs text-ink-muted">{g.nim_nisn}</span>
+                  </div>
+                  <div className="text-xs text-ink-muted mt-0.5">
+                    {g.school_name}, {g.major} ({g.graduation_year}), {g.city}
+                    {g.tracer_token ? ` — kode tracer ${g.tracer_token}` : ""}
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                  {g.city} · NIM/NISN {g.nim_nisn}
-                  {g.tracer_token ? ` · Kode Tracer ${g.tracer_token}` : ""}
-                </div>
-              </div>
-              {user?.role === "LULUSAN" ? (
-                <button
-                  type="button"
-                  onClick={() => toggleConsent(g)}
-                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition shrink-0 ${
-                    g.consent_visible
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-                      : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200"
-                  }`}
-                  title="Preferensi keterbukaan profil sesuai UU PDP No. 27/2022"
-                >
-                  {g.consent_visible ? "Terbuka ke HRD" : "Profil Privat"}
-                </button>
-              ) : user && ["SEKOLAH", "ADMIN"].includes(user.role) ? (
-                <span
-                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full border shrink-0 ${
-                    g.consent_visible
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-slate-100 text-slate-600 border-slate-300"
-                  }`}
-                  title="Status preferensi UU PDP (hanya dapat diubah oleh Lulusan pemilik profil)"
-                >
-                  {g.consent_visible ? "Terbuka ke HRD" : "Profil Privat"}
-                </span>
-              ) : null}
-            </div>
 
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-medium text-slate-400">Kompetensi Terdaftar</div>
+                {user?.role === "LULUSAN" ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleConsent(g)}
+                    className={`text-xs font-medium px-3 py-1 rounded-[4px] border active:translate-y-px transition ${
+                      g.consent_visible
+                        ? "bg-harbor-tint text-harbor border-harbor/30 hover:bg-harbor hover:text-white"
+                        : "bg-paper text-ink-muted border-rule hover:border-ink-muted"
+                    }`}
+                  >
+                    {g.consent_visible ? "Profil terbuka ke HRD" : "Profil privat (UU PDP)"}
+                  </button>
+                ) : user && ["SEKOLAH", "ADMIN"].includes(user.role) ? (
+                  <span
+                    className={`text-xs font-medium px-2.5 py-0.5 rounded-[4px] border ${
+                      g.consent_visible
+                        ? "bg-harbor-tint text-harbor border-harbor/25"
+                        : "bg-paper text-ink-muted border-rule"
+                    }`}
+                  >
+                    {g.consent_visible ? "Terbuka ke HRD" : "Privat"}
+                  </span>
+                ) : null}
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
                 {g.competencies.map((c) => (
                   <span
                     key={c.competency_id}
-                    className={`text-[11px] px-2.5 py-1 rounded-md border ${
+                    className={`text-xs px-2.5 py-1 rounded-[4px] border ${
                       c.is_local_tag
-                        ? "bg-amber-50/70 text-amber-900 border-amber-200/80"
-                        : "bg-slate-50 text-slate-700 border-slate-200"
+                        ? "bg-signal-tint text-signal border-signal/25"
+                        : "bg-paper text-ink-soft border-rule"
                     }`}
                   >
-                    <span className="font-mono text-[10px] text-slate-500 mr-1">{c.code}</span>
-                    {c.name} <span className="text-slate-400">({c.proficiency_level})</span>
+                    <span className="font-mono text-[11px] text-ink-muted mr-1.5">{c.code}</span>
+                    {c.name} ({c.proficiency_level.toLowerCase()})
                   </span>
                 ))}
               </div>
-            </div>
 
-            <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-              {g.certifications.length === 0 ? (
-                <span className="text-xs text-slate-400">Belum ada catatan sertifikasi</span>
-              ) : (
-                g.certifications.map((cert) => (
-                  <span
-                    key={cert.id}
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${
-                      cert.status === "VERIFIED"
-                        ? "bg-emerald-50 text-emerald-800"
-                        : cert.status === "PENDING"
-                        ? "bg-amber-50 text-amber-800"
-                        : "bg-rose-50 text-rose-700"
-                    }`}
-                  >
-                    <ShieldCheck className="w-3 h-3" />
-                    {cert.cert_type} · {cert.status}
-                  </span>
-                ))
-              )}
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-ink-muted">Sertifikasi:</span>
+                {g.certifications.length === 0 ? (
+                  <span className="text-ink-muted">belum terdaftar</span>
+                ) : (
+                  g.certifications.map((cert) => (
+                    <span
+                      key={cert.id}
+                      className={`inline-flex items-center gap-1 font-medium px-2 py-0.5 rounded-[4px] ${
+                        cert.status === "VERIFIED"
+                          ? "bg-harbor-tint text-harbor"
+                          : cert.status === "PENDING"
+                          ? "bg-signal-tint text-signal"
+                          : "bg-paper text-ink-muted line-through"
+                      }`}
+                    >
+                      <ShieldCheck className="w-3 h-3" />
+                      {cert.cert_type} ({cert.status.toLowerCase()})
+                    </span>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-sans/700.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import { AppProvider } from "@/components/AppContext";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "MaritimTerampil — Ekosistem Tenaga Kerja Industri Maritim",
+  title: "MaritimTerampil — Sistem Tenaga Kerja Industri Maritim",
   description:
-    "Platform kompetensi SKKNI/BKI, Demand Pool Anonim (k-anonymity), Safety Gate K3/BKI, dan Tracer Study Terverifikasi (Surabaya, Gresik, Batam).",
+    "Pemetaan kompetensi SKKNI, proyeksi tenaga kerja anonim, sertifikasi keselamatan K3/BKI, dan tracer study koridor Surabaya, Gresik, dan Batam.",
   manifest: "/manifest.json",
 };
 

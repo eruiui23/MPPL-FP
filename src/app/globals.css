@@ -6,12 +6,22 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: #f7f8f7;
+    color: #0d1f2d;
   }
 
   body {
-    background-color: #f6f7f9;
-    color: #0f172a;
-    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f7f8f7;
+    color: #0d1f2d;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-harbor focus-visible:ring-offset-1;
   }
 }
 
@@ -19,9 +29,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nautical-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
-  background-size: 20px 20px;
+.privacy-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #f7f8f7,
+    #f7f8f7 6px,
+    #edf0f2 6px,
+    #edf0f2 12px
+  );
+}
+
+.hero-enter {
+  opacity: 1;
 }
 
 @media print {
