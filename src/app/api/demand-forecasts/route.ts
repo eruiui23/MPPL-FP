@@ -4,9 +4,19 @@ import { getSessionUser } from "@/lib/auth";
 import { logAudit } from "@/lib/db";
 import { getAnonymizedDemandGap, K_ANONYMITY_THRESHOLD } from "@/lib/domain";
 
+const VALID_CITIES = ["Surabaya", "Gresik", "Batam"];
+
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+
+  // Strict RBAC matching sidebar: GALANGAN, PELABUHAN, DISNAKER, ADMIN
+  if (!["GALANGAN", "PELABUHAN", "DISNAKER", "ADMIN"].includes(user.role)) {
+    return NextResponse.json(
+      { error: "Halaman proyeksi tenaga kerja hanya dapat diakses oleh Mitra Industri, Disnaker, atau Sekretariat Konsorsium." },
+      { status: 403 }
+    );
+  }
 
   const competencies = db
     .prepare("SELECT * FROM competency_standards WHERE is_local_tag = 0 ORDER BY code ASC")
@@ -14,12 +24,12 @@ export async function GET() {
 
   const publicAggregates = getAnonymizedDemandGap(db, "ALL");
 
-  // Strict Tenant Isolation: ONLY GALANGAN / PELABUHAN can view THEIR OWN private demand_forecasts!
+  // Strict Tenant Isolation: ONLY GALANGAN / PELABUHAN can view THEIR OWN private demand_forecasts
   if (!["GALANGAN", "PELABUHAN"].includes(user.role)) {
     return NextResponse.json({
       canInputPrivate: false,
       privacyNotice:
-        "ISOLASI TENANT AKTIF: Rincian proyeksi SDM (order book) tiap perusahaan bersifat RAHASIA dan hanya dapat diakses oleh HRD perusahaan pemiliknya. Anda hanya melihat hasil agregat anonim yang lolos k-anonymity >= 5 perusahaan.",
+        "Rincian proyeksi tenaga kerja tiap perusahaan bersifat rahasia dan terisolasi per mitra. Anda hanya melihat hasil agregat anonim yang memenuhi ambang k-anonymity ≥ 5 perusahaan.",
       kThreshold: K_ANONYMITY_THRESHOLD,
       myForecasts: [],
       publicAggregates,
@@ -41,7 +51,7 @@ export async function GET() {
     canInputPrivate: true,
     institutionName: user.institution_name,
     privacyNotice:
-      "Data yang Anda input disimpan pada partisi privat perusahaan Anda. Pihak lain (termasuk kompetitor & Disnaker) TIDAK pernah melihat angka atau catatan ini; sistem hanya menayangkan agregat jika minimal 5 perusahaan berbeda menginput kompetensi yang sama.",
+      "Data disimpan pada partisi privat perusahaan Anda. Kompetitor, sekolah, maupun Disnaker tidak pernah melihat rincian ini; agregasi hanya tayang jika minimal 5 perusahaan berkontribusi.",
     kThreshold: K_ANONYMITY_THRESHOLD,
     myForecasts,
     publicAggregates,
@@ -62,13 +72,20 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const competencyId = Number(body.competency_id);
-  const city = body.city || user.city;
+  const city = VALID_CITIES.includes(body.city) ? body.city : user.city;
   const quarter = String(body.quarter || "2027-Q2").trim();
   const headcount = Number(body.headcount_needed);
   const notes = String(body.notes_private || "").trim();
 
-  if (!competencyId || !headcount || headcount <= 0) {
-    return NextResponse.json({ error: "Kompetensi dan jumlah kebutuhan (>0) wajib diisi." }, { status: 400 });
+  if (!competencyId || !headcount || headcount <= 0 || headcount > 1000) {
+    return NextResponse.json({ error: "Kompetensi dan jumlah kebutuhan (1–1000) wajib diisi." }, { status: 400 });
+  }
+
+  const compExists = db
+    .prepare("SELECT id FROM competency_standards WHERE id = ? AND is_local_tag = 0")
+    .get(competencyId) as { id: number } | undefined;
+  if (!compExists) {
+    return NextResponse.json({ error: "Standar kompetensi SKKNI tidak valid." }, { status: 400 });
   }
 
   const res = db
@@ -78,8 +95,8 @@ export async function POST(req: Request) {
     )
     .run(user.institution_id, competencyId, city, quarter, headcount, notes);
 
+  // Privacy-safe audit metadata: DO NOT include competency_id or headcount so order book never leaks via audit log!
   logAudit(db, user.id, user.role, "INPUT_PRIVATE_DEMAND", "demand_forecasts", Number(res.lastInsertRowid), {
-    competency_id: competencyId,
     quarter,
     privacy: "TENANT_ISOLATED_K_ANONYMITY",
   });

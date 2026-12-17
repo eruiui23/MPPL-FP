@@ -4,9 +4,18 @@ import { getSessionUser } from "@/lib/auth";
 import { evaluateMatch } from "@/lib/domain";
 import { logAudit } from "@/lib/db";
 
+const VALID_CITIES = ["Surabaya", "Gresik", "Batam"];
+
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+
+  if (!["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role)) {
+    return NextResponse.json(
+      { error: "Katalog lowongan ini tidak termasuk ruang kerja peran Anda." },
+      { status: 403 }
+    );
+  }
 
   const competencies = db
     .prepare("SELECT * FROM competency_standards ORDER BY is_local_tag ASC, code ASC")
@@ -41,15 +50,17 @@ export async function GET() {
 
     return {
       ...v,
+      is_own_company: Number(v.institution_id) === user.institution_id,
       required_competencies: reqComps,
       match,
       my_application: myAppByVac.get(Number(v.id)) || null,
     };
   });
 
-  // Sort by highest match score for LULUSAN
   if (user.role === "LULUSAN") {
     enriched.sort((a, b) => (b.match?.score || 0) - (a.match?.score || 0));
+  } else if (user.role === "GALANGAN" || user.role === "PELABUHAN") {
+    enriched.sort((a, b) => Number(b.is_own_company) - Number(a.is_own_company));
   }
 
   return NextResponse.json({
@@ -64,19 +75,20 @@ export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
 
-  if (!["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role)) {
+  // Only actual employers (GALANGAN / PELABUHAN) publish vacancies — ADMIN moderates, not publishes under Konsorsium!
+  if (!["GALANGAN", "PELABUHAN"].includes(user.role)) {
     return NextResponse.json(
       { error: "Hanya Galangan Kapal atau Operator Pelabuhan yang dapat mempublikasikan lowongan." },
       { status: 403 }
     );
   }
 
-  // US-03 Anti-Fiktif NIB Gate!
-  if (user.role !== "ADMIN" && !user.institution_verified) {
+  // Anti-Fiktif NIB Gate
+  if (!user.institution_verified) {
     return NextResponse.json(
       {
         error:
-          "PUBLIKASI DITOLAK (Anti-Fiktif NIB): Institusi Anda belum terverifikasi NIB oleh Admin Konsorsium.",
+          "Publikasi ditolak: Institusi Anda belum terverifikasi NIB oleh Sekretariat Konsorsium.",
       },
       { status: 403 }
     );
@@ -85,13 +97,13 @@ export async function POST(req: Request) {
   const body = await req.json();
   const title = String(body.title || "").trim();
   const type = body.type === "KERJA" ? "KERJA" : "MAGANG";
-  const city = body.city || user.city;
+  const city = VALID_CITIES.includes(body.city) ? body.city : user.city;
   const reqIds: number[] = Array.isArray(body.required_competency_ids)
-    ? body.required_competency_ids.map(Number)
+    ? body.required_competency_ids.map(Number).filter((n: number) => !Number.isNaN(n) && n > 0)
     : [1];
   const requireK3 = body.require_k3_bki ? 1 : 0;
   const shiftWindow = String(body.shift_window || "Non-Peak Shift (Zero Disruption)").trim();
-  const quota = Math.max(1, Number(body.quota || 5));
+  const quota = Math.max(1, Math.min(200, Number(body.quota || 5)));
 
   if (!title) {
     return NextResponse.json({ error: "Judul lowongan wajib diisi." }, { status: 400 });

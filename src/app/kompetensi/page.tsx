@@ -21,7 +21,7 @@ interface Graduate {
   graduation_year: number;
   city: string;
   consent_visible: number;
-  tracer_token: string;
+  tracer_token?: string;
   competencies: Array<{ competency_id: number; code: string; name: string; is_local_tag: number; proficiency_level: string }>;
   certifications: Array<{ id: number; cert_type: string; cert_number: string; valid_until: string; status: string }>;
 }
@@ -131,7 +131,7 @@ export default function KompetensiPage() {
           </p>
         </div>
 
-        {user && ["SEKOLAH", "ADMIN"].includes(user.role) && (
+        {user?.role === "SEKOLAH" && (
           <button
             type="button"
             onClick={() => setShowCsvPanel((v) => !v)}
@@ -153,8 +153,8 @@ export default function KompetensiPage() {
         </div>
       )}
 
-      {/* Bulk CSV Import Panel */}
-      {showCsvPanel && user && ["SEKOLAH", "ADMIN"].includes(user.role) && (
+      {/* Bulk CSV Import Panel (Khusus SEKOLAH) */}
+      {showCsvPanel && user?.role === "SEKOLAH" && (
         <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-3.5">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Unggah Data Lulusan via CSV</h2>
@@ -210,23 +210,25 @@ export default function KompetensiPage() {
         </section>
       )}
 
-      {/* Add Competency Form */}
-      {user && ["LULUSAN", "SEKOLAH", "ADMIN"].includes(user.role) && graduates.length > 0 && (
+      {/* Add Competency Form (Khusus LULUSAN & SEKOLAH) */}
+      {user && ["LULUSAN", "SEKOLAH"].includes(user.role) && graduates.length > 0 && (
         <section className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-wrap items-end gap-3">
-          <div className="flex-1 min-w-[180px]">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Nama Lulusan</label>
-            <select
-              value={selectedGrad || graduates[0]?.id}
-              onChange={(e) => setSelectedGrad(Number(e.target.value))}
-              className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
-            >
-              {graduates.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.full_name} ({g.nim_nisn})
-                </option>
-              ))}
-            </select>
-          </div>
+          {user.role !== "LULUSAN" && (
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">Nama Lulusan</label>
+              <select
+                value={selectedGrad || graduates[0]?.id}
+                onChange={(e) => setSelectedGrad(Number(e.target.value))}
+                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
+              >
+                {graduates.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.full_name} ({g.nim_nisn})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="flex-1 min-w-[230px]">
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
               Unit Kompetensi (SKKNI / Keahlian Lokal)
@@ -277,10 +279,11 @@ export default function KompetensiPage() {
                   {g.school_name} · {g.major} ({g.graduation_year})
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                  {g.city} · NIM/NISN {g.nim_nisn} · Kode Tracer {g.tracer_token}
+                  {g.city} · NIM/NISN {g.nim_nisn}
+                  {g.tracer_token ? ` · Kode Tracer ${g.tracer_token}` : ""}
                 </div>
               </div>
-              {user && ["LULUSAN", "SEKOLAH", "ADMIN"].includes(user.role) && (
+              {user?.role === "LULUSAN" ? (
                 <button
                   type="button"
                   onClick={() => toggleConsent(g)}
@@ -293,7 +296,18 @@ export default function KompetensiPage() {
                 >
                   {g.consent_visible ? "Terbuka ke HRD" : "Profil Privat"}
                 </button>
-              )}
+              ) : user && ["SEKOLAH", "ADMIN"].includes(user.role) ? (
+                <span
+                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full border shrink-0 ${
+                    g.consent_visible
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      : "bg-slate-100 text-slate-600 border-slate-300"
+                  }`}
+                  title="Status preferensi UU PDP (hanya dapat diubah oleh Lulusan pemilik profil)"
+                >
+                  {g.consent_visible ? "Terbuka ke HRD" : "Profil Privat"}
+                </span>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">

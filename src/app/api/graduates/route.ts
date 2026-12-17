@@ -7,22 +7,28 @@ export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
 
+  // Strict RBAC + UU PDP: DISNAKER is blocked from individual graduate PII
+  if (user.role === "DISNAKER") {
+    return NextResponse.json(
+      {
+        error:
+          "Akses Disnaker dibatasi ke agregat anonim pada Analitik & Kesenjangan (UU PDP & Safe Harbor).",
+      },
+      { status: 403 }
+    );
+  }
+
   const competencies = db
     .prepare("SELECT * FROM competency_standards ORDER BY is_local_tag ASC, code ASC")
     .all();
 
-  if (user.role === "DISNAKER") {
-    return NextResponse.json({
-      restricted: true,
-      message:
-        "Akses Disnaker dibatasi ke agregat anonim (UU PDP & Safe Harbor). Data pribadi lulusan individual disembunyikan.",
-      competencies,
-      graduates: [],
-    });
-  }
+  const canSeePrivateContact = ["LULUSAN", "SEKOLAH", "ADMIN"].includes(user.role);
 
   let sql = `
-    SELECT gp.*, u.name as full_name, u.email, i.name as school_name
+    SELECT gp.id, gp.user_id, gp.institution_id, gp.nim_nisn, gp.major,
+           gp.graduation_year, gp.city, gp.consent_visible,
+           ${canSeePrivateContact ? "gp.phone_wa, gp.tracer_token, u.email," : ""}
+           u.name as full_name, i.name as school_name
     FROM graduate_profiles gp
     JOIN users u ON u.id = gp.user_id
     JOIN institutions i ON i.id = gp.institution_id
@@ -36,7 +42,7 @@ export async function GET() {
     sql += " WHERE gp.institution_id = ?";
     params.push(user.institution_id);
   } else if (user.role === "GALANGAN" || user.role === "PELABUHAN") {
-    // UU PDP Consent: industry only sees graduates who opted-in consent_visible = 1
+    // UU PDP Consent: industry only sees graduates who explicitly opted-in
     sql += " WHERE gp.consent_visible = 1";
   }
 
@@ -67,30 +73,84 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
-  if (!["LULUSAN", "SEKOLAH", "ADMIN"].includes(user.role)) {
+  if (!["LULUSAN", "SEKOLAH"].includes(user.role)) {
     return NextResponse.json(
-      { error: "Hanya Lulusan, Admin Sekolah, atau Admin Konsorsium yang boleh memperbarui profil kompetensi." },
+      { error: "Hanya Lulusan (profil sendiri) atau Admin Sekolah (siswa sekolahnya) yang boleh memperbarui profil kompetensi." },
       { status: 403 }
     );
   }
 
   const body = await req.json();
 
-  // Action 1: Toggle UU PDP Consent or Add Competency to existing graduate
+  // Action 1: Toggle UU PDP Consent — STRICTLY data subject (LULUSAN) for their OWN profile only!
   if (body.action === "toggle_consent") {
-    const gradId = Number(body.graduate_id);
+    if (user.role !== "LULUSAN" || !user.graduate_id) {
+      return NextResponse.json(
+        {
+          error:
+            "Sesuai UU PDP No. 27/2022, persetujuan keterbukaan data pribadi hanya dapat diubah oleh Lulusan pemilik profil.",
+        },
+        { status: 403 }
+      );
+    }
+    const requestedGradId = Number(body.graduate_id);
+    if (requestedGradId && requestedGradId !== user.graduate_id) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Anda hanya dapat mengubah preferensi privasi milik Anda sendiri." },
+        { status: 403 }
+      );
+    }
     const consent = body.consent_visible ? 1 : 0;
-    db.prepare("UPDATE graduate_profiles SET consent_visible = ? WHERE id = ?").run(consent, gradId);
-    logAudit(db, user.id, user.role, "UPDATE_PDP_CONSENT", "graduate_profiles", gradId, {
+    db.prepare("UPDATE graduate_profiles SET consent_visible = ? WHERE id = ?").run(
+      consent,
+      user.graduate_id
+    );
+    logAudit(db, user.id, user.role, "UPDATE_PDP_CONSENT", "graduate_profiles", user.graduate_id, {
       consent_visible: Boolean(consent),
     });
     return NextResponse.json({ ok: true });
   }
 
+  // Action 2: Add Competency — STRICT ownership checks (anti-IDOR)
   if (body.action === "add_competency") {
-    const gradId = Number(body.graduate_id);
+    const gradId = user.role === "LULUSAN" ? user.graduate_id : Number(body.graduate_id);
     const compId = Number(body.competency_id);
-    const level = body.proficiency_level || "MENENGAH";
+    const level = ["DASAR", "MENENGAH", "MAHIR"].includes(body.proficiency_level)
+      ? body.proficiency_level
+      : "MENENGAH";
+
+    if (!gradId || !compId) {
+      return NextResponse.json({ error: "Lulusan dan kompetensi wajib diisi." }, { status: 400 });
+    }
+
+    if (user.role === "LULUSAN" && Number(body.graduate_id) && Number(body.graduate_id) !== user.graduate_id) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Lulusan hanya dapat mengubah kompetensi profil miliknya sendiri." },
+        { status: 403 }
+      );
+    }
+
+    const targetGrad = db
+      .prepare("SELECT id, institution_id FROM graduate_profiles WHERE id = ?")
+      .get(gradId) as { id: number; institution_id: number } | undefined;
+    if (!targetGrad) {
+      return NextResponse.json({ error: "Profil lulusan tidak ditemukan." }, { status: 404 });
+    }
+
+    if (user.role === "SEKOLAH" && targetGrad.institution_id !== user.institution_id) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Sekolah hanya dapat memperbarui kompetensi siswa sekolahnya sendiri." },
+        { status: 403 }
+      );
+    }
+
+    const compExists = db
+      .prepare("SELECT id FROM competency_standards WHERE id = ?")
+      .get(compId) as { id: number } | undefined;
+    if (!compExists) {
+      return NextResponse.json({ error: "Standar kompetensi tidak valid." }, { status: 400 });
+    }
+
     db.prepare(
       `INSERT INTO graduate_competencies (graduate_id, competency_id, proficiency_level)
        VALUES (?, ?, ?)
@@ -103,10 +163,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  // Action 2: Bulk CSV Import (US-08)
+  // Action 3: Bulk CSV Import — STRICTLY SEKOLAH (each school imports its own students)
   if (body.action === "import_csv") {
-    if (!["SEKOLAH", "ADMIN"].includes(user.role)) {
-      return NextResponse.json({ error: "Impor CSV hanya tersedia untuk role SEKOLAH atau ADMIN." }, { status: 403 });
+    if (user.role !== "SEKOLAH") {
+      return NextResponse.json(
+        { error: "Impor massal CSV hanya tersedia untuk akun SMK / Kampus Vokasi (role SEKOLAH)." },
+        { status: 403 }
+      );
     }
     const csvText: string = String(body.csvText || "").trim();
     if (!csvText) {
@@ -129,7 +192,10 @@ export async function POST(req: Request) {
     for (let idx = 1; idx < lines.length; idx++) {
       const cols = lines[idx].split(",").map((c) => c.trim());
       if (cols.length < 6) {
-        errors.push({ row: idx + 1, reason: "Jumlah kolom kurang dari 6 (wajib: nama,nim_nisn,jurusan,tahun_lulus,kota,kode_skkni)" });
+        errors.push({
+          row: idx + 1,
+          reason: "Jumlah kolom kurang dari 6 (wajib: nama,nim_nisn,jurusan,tahun_lulus,kota,kode_skkni)",
+        });
         continue;
       }
       const [name, nim, major, yearStr, city, skkniCodes] = cols;

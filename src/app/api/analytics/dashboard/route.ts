@@ -7,7 +7,8 @@ export async function GET(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
   const { searchParams } = new URL(req.url);
-  const city = searchParams.get("city") || "ALL";
+  const rawCity = searchParams.get("city") || "ALL";
+  const city = ["ALL", "Surabaya", "Gresik", "Batam"].includes(rawCity) ? rawCity : "ALL";
 
   const mov = getMovMetrics(db, city);
   const demandGap = getAnonymizedDemandGap(db, city);

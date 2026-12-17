@@ -3,9 +3,19 @@ import { ensureSeeded } from "@/lib/seed";
 import { getSessionUser } from "@/lib/auth";
 import { logAudit } from "@/lib/db";
 
+const ALLOWED_CERT_TYPES = ["BNSP", "BKI", "K3_MARITIM", "BST"];
+
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+
+  // Strict RBAC: only LULUSAN (own), SEKOLAH (own students), and LSP_BKI (all for verification)
+  if (!["LULUSAN", "SEKOLAH", "LSP_BKI"].includes(user.role)) {
+    return NextResponse.json(
+      { error: "Portal sertifikasi ini hanya dapat diakses oleh Lulusan, Sekolah, dan Asesor LSP/BKI." },
+      { status: 403 }
+    );
+  }
 
   let sql = `
     SELECT c.*, u.name as graduate_name, gp.nim_nisn, gp.city, iscl.name as school_name,
@@ -26,7 +36,8 @@ export async function GET() {
     params.push(user.institution_id);
   }
 
-  sql += " ORDER BY CASE c.status WHEN 'PENDING' THEN 1 WHEN 'VERIFIED' THEN 2 WHEN 'EXPIRED' THEN 3 ELSE 4 END, c.id DESC";
+  sql +=
+    " ORDER BY CASE c.status WHEN 'PENDING' THEN 1 WHEN 'VERIFIED' THEN 2 WHEN 'EXPIRED' THEN 3 ELSE 4 END, c.id DESC";
   const rows = db.prepare(sql).all(...params);
   return NextResponse.json({ certifications: rows, canVerify: user.role === "LSP_BKI" });
 }
@@ -44,12 +55,25 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const gradId = user.role === "LULUSAN" ? user.graduate_id : Number(body.graduate_id);
-  const certType = body.cert_type || "K3_MARITIM";
+  const certType = ALLOWED_CERT_TYPES.includes(body.cert_type) ? body.cert_type : "K3_MARITIM";
   const certNumber = String(body.cert_number || "").trim();
   const validUntil = String(body.valid_until || "2028-12-31").trim();
 
   if (!gradId || !certNumber) {
-    return NextResponse.json({ error: "Nomor sertifikat wajib diisi." }, { status: 400 });
+    return NextResponse.json({ error: "Lulusan dan nomor sertifikat wajib diisi." }, { status: 400 });
+  }
+
+  // Anti-IDOR check for SEKOLAH
+  if (user.role === "SEKOLAH") {
+    const targetGrad = db
+      .prepare("SELECT id, institution_id FROM graduate_profiles WHERE id = ?")
+      .get(gradId) as { id: number; institution_id: number } | undefined;
+    if (!targetGrad || targetGrad.institution_id !== user.institution_id) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Sekolah hanya dapat mengajukan sertifikat untuk siswa sekolahnya sendiri." },
+        { status: 403 }
+      );
+    }
   }
 
   const lsp = db.prepare("SELECT id FROM institutions WHERE type = 'LSP_BKI' LIMIT 1").get() as {
@@ -76,12 +100,12 @@ export async function PATCH(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
 
-  // US-05 Single Authority Verification: ONLY LSP_BKI!
+  // Single Authority Verification: ONLY LSP_BKI
   if (user.role !== "LSP_BKI") {
     return NextResponse.json(
       {
         error:
-          "SINGLE AUTHORITY VIOLATION: Hanya Lembaga Sertifikasi resmi (role LSP_BKI) yang berhak memverifikasi atau menolak sertifikat SKKNI/BKI/K3.",
+          "Hanya Lembaga Sertifikasi resmi (LSP/BKI) yang berhak mengesahkan atau menolak sertifikat keselamatan.",
       },
       { status: 403 }
     );
@@ -94,11 +118,17 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Parameter verifikasi tidak valid." }, { status: 400 });
   }
 
-  db.prepare(
-    `UPDATE certifications
-     SET status = ?, verified_by_user_id = ?, verified_at = datetime('now')
-     WHERE id = ?`
-  ).run(newStatus, user.id, certId);
+  const upd = db
+    .prepare(
+      `UPDATE certifications
+       SET status = ?, verified_by_user_id = ?, verified_at = datetime('now')
+       WHERE id = ?`
+    )
+    .run(newStatus, user.id, certId);
+
+  if (upd.changes === 0) {
+    return NextResponse.json({ error: "Sertifikat tidak ditemukan." }, { status: 404 });
+  }
 
   logAudit(db, user.id, user.role, "LSP_BKI_VERIFY_CERT", "certifications", certId, {
     new_status: newStatus,

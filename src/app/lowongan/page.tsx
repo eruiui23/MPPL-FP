@@ -21,6 +21,7 @@ interface Vacancy {
   company_name: string;
   company_nib: string;
   company_verified: number;
+  is_own_company?: boolean;
   require_k3_bki: number;
   shift_window: string;
   quota: number;
@@ -155,7 +156,7 @@ export default function LowonganPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 no-print">
-          {user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && (
+          {user && ["GALANGAN", "PELABUHAN"].includes(user.role) && (
             <button
               type="button"
               onClick={() => setShowPublishForm((v) => !v)}
@@ -205,8 +206,8 @@ export default function LowonganPage() {
         </div>
       )}
 
-      {/* Create Vacancy Form */}
-      {showPublishForm && user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && (
+      {/* Create Vacancy Form (Khusus GALANGAN & PELABUHAN) */}
+      {showPublishForm && user && ["GALANGAN", "PELABUHAN"].includes(user.role) && (
         <section className="no-print bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-3.5">
           <div className="text-sm font-semibold text-slate-900">Publikasikan Lowongan Baru</div>
           <form onSubmit={publishVacancy} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
@@ -276,6 +277,11 @@ export default function LowonganPage() {
                     <span className="text-[10px] font-semibold uppercase tracking-wide bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
                       {v.type}
                     </span>
+                    {v.is_own_company && user && ["GALANGAN", "PELABUHAN"].includes(user.role) && (
+                      <span className="text-[10px] font-semibold bg-navy text-white px-2 py-0.5 rounded">
+                        Lowongan Anda
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tealmar bg-tealmar-light px-2 py-0.5 rounded">
                       <BadgeCheck className="w-3 h-3" />
                       NIB Terverifikasi
@@ -443,7 +449,7 @@ export default function LowonganPage() {
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right no-print">
-                    {user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && a.status !== "COMPLETED" && (
+                    {user && ["GALANGAN", "PELABUHAN"].includes(user.role) && a.status !== "COMPLETED" && (
                       <button
                         type="button"
                         onClick={() => updateApplication(a.id, "COMPLETED", a.internship_hours || 480)}

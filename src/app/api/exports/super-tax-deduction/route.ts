@@ -6,6 +6,18 @@ import { logAudit } from "@/lib/db";
 export async function GET(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+
+  // Strict RBAC: ONLY GALANGAN, PELABUHAN, SEKOLAH, or ADMIN can export internship records (prevent PII leak)
+  if (!["GALANGAN", "PELABUHAN", "SEKOLAH", "ADMIN"].includes(user.role)) {
+    return NextResponse.json(
+      {
+        error:
+          "Ekspor rekap bukti magang PP No. 45/2019 hanya tersedia untuk Mitra Industri, Sekolah, atau Sekretariat Konsorsium.",
+      },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(req.url);
   const format = searchParams.get("format") || "csv";
 

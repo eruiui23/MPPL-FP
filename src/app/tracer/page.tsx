@@ -24,6 +24,10 @@ export default function TracerPage() {
   const { user, refreshTick, isOffline, enqueueOffline, offlineQueue, showToast, triggerRefresh } = useApp();
   const [responses, setResponses] = useState<TracerItem[]>([]);
   const [employers, setEmployers] = useState<Array<{ id: number; name: string; city: string }>>([]);
+  const [schoolGraduates, setSchoolGraduates] = useState<
+    Array<{ id: number; tracer_token: string; full_name: string; nim_nisn: string }>
+  >([]);
+  const [ownToken, setOwnToken] = useState("");
 
   const [period, setPeriod] = useState(6);
   const [workStatus, setWorkStatus] = useState("BEKERJA");
@@ -31,7 +35,7 @@ export default function TracerPage() {
   const [waitMonths, setWaitMonths] = useState(2.5);
   const [employerId, setEmployerId] = useState<string>("6");
   const [businessNib, setBusinessNib] = useState("");
-  const [tracerToken, setTracerToken] = useState("TR-SBY-001");
+  const [tracerToken, setTracerToken] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -40,9 +44,14 @@ export default function TracerPage() {
         const d = await res.json();
         setResponses(d.responses || []);
         setEmployers(d.employers || []);
+        setSchoolGraduates(d.schoolGraduates || []);
+        setOwnToken(d.ownToken || "");
+        if (d.schoolGraduates?.length && !tracerToken) {
+          setTracerToken(d.schoolGraduates[0].tracer_token);
+        }
       }
     } catch {}
-  }, []);
+  }, [tracerToken]);
 
   useEffect(() => {
     load();
@@ -153,15 +162,27 @@ export default function TracerPage() {
               </p>
             </div>
             <form onSubmit={submitTracer} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-medium text-slate-500 mb-1">Kode Tautan Alumni</label>
-                <input
-                  type="text"
-                  value={tracerToken}
-                  onChange={(e) => setTracerToken(e.target.value)}
-                  className="w-full font-mono border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
-                />
-              </div>
+              {user?.role === "LULUSAN" ? (
+                <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between">
+                  <span className="text-slate-500">Kode Tautan Anda</span>
+                  <span className="font-mono font-semibold text-navy">{ownToken || "—"}</span>
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-medium text-slate-500 mb-1">Pilih Alumni Sekolah Anda</label>
+                  <select
+                    value={tracerToken}
+                    onChange={(e) => setTracerToken(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                  >
+                    {schoolGraduates.map((sg) => (
+                      <option key={sg.id} value={sg.tracer_token}>
+                        {sg.full_name} ({sg.tracer_token})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-medium text-slate-500 mb-1">Periode</label>
@@ -311,7 +332,7 @@ export default function TracerPage() {
 
                 {r.verification_status === "SELF_REPORTED" &&
                   user &&
-                  ["GALANGAN", "PELABUHAN", "SEKOLAH", "ADMIN"].includes(user.role) && (
+                  ["GALANGAN", "PELABUHAN", "SEKOLAH"].includes(user.role) && (
                     <button
                       type="button"
                       onClick={() => verifyOneClick(r.id)}

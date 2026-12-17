@@ -260,7 +260,7 @@ export function ensureSeeded(forceReset = false): DatabaseSync {
     privacy_mode: "TENANT_ISOLATED_K_ANONYMITY",
   });
   logAudit(db, 3, "GALANGAN", "VERIFY_TRACER_1CLICK", "tracer_responses", 1, {
-    graduate: "Rizky Ramadhan",
+    graduate_id: 6,
     verification_status: "VERIFIED_HRD",
   });
 
