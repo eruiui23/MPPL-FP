@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { BadgeCheck, ShieldCheck, Users } from "lucide-react";
+import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 
 interface AuditLog {
@@ -25,7 +25,7 @@ interface Institution {
 }
 
 export default function AuditPage() {
-  const { user, refreshTick, showToast, triggerRefresh } = useApp();
+  const { refreshTick, showToast, triggerRefresh } = useApp();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [canVerify, setCanVerify] = useState(false);
@@ -55,7 +55,7 @@ export default function AuditPage() {
     if (res.ok) {
       showToast(
         !inst.is_verified
-          ? `${inst.name} kini TERVERIFIKASI NIB/NPSN dan dapat mempublikasikan lowongan.`
+          ? `${inst.name} kini terverifikasi NIB/NPSN.`
           : `Status verifikasi ${inst.name} ditangguhkan.`
       );
       triggerRefresh();
@@ -65,63 +65,62 @@ export default function AuditPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-navy flex items-center gap-2">
-          <Users className="w-5 h-5 text-tealmar" />
-          Audit Trail Immutable (NFR-08) &amp; Verifikasi Mitra NIB/NPSN (FR-03)
-        </h1>
-        <p className="text-xs text-slate-500">
-          Seluruh aksi krusial (verifikasi NIB, verifikasi sertifikat LSP/BKI, blokir Safety Gate, input demand pool,
-          ekspor PP 45/2019, dan sinkronisasi offline) tercatat permanen untuk kepatuhan UU PDP No. 27/2022.
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">Mitra Ekosistem &amp; Log Aktivitas</h1>
+        <p className="text-xs text-slate-500 mt-1">
+          Pengesahan legalitas NIB/NPSN lembaga mitra dan rekaman aktivitas permanen untuk kepatuhan UU PDP.
         </p>
       </div>
 
-      {/* Institution NIB Verification */}
-      <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+      {/* Partner Institutions */}
+      <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-navy flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
             <BadgeCheck className="w-4 h-4 text-tealmar" />
-            Daftar Institusi Mitra Pilot ({institutions.length} Entitas Representatif)
+            Lembaga &amp; Perusahaan Mitra ({institutions.length})
           </h2>
           {!canVerify && (
-            <span className="text-[11px] text-slate-500">
-              Beralih ke peran <strong>[ADMIN]</strong> untuk mengubah status verifikasi NIB/NPSN.
+            <span className="text-[11px] text-slate-400">
+              Mode baca — pengesahan NIB dikelola Sekretariat Konsorsium
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {institutions.map((inst) => (
             <div
               key={inst.id}
-              className={`rounded-lg border p-3 text-xs flex items-center justify-between gap-2 ${
-                inst.is_verified ? "border-slate-200 bg-white" : "border-amber-300 bg-amber-50"
+              className={`rounded-lg border p-3.5 text-xs flex items-center justify-between gap-2.5 ${
+                inst.is_verified ? "border-slate-200/90 bg-white" : "border-amber-200 bg-amber-50/50"
               }`}
             >
-              <div>
-                <div className="font-bold text-navy">{inst.name}</div>
-                <div className="text-[11px] text-slate-500">
-                  {inst.type} • {inst.city} • <code>{inst.registration_number}</code>
+              <div className="min-w-0">
+                <div className="font-semibold text-slate-900 truncate">{inst.name}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {inst.type} · {inst.city}
                 </div>
+                <div className="font-mono text-[10px] text-slate-400 mt-0.5">{inst.registration_number}</div>
               </div>
               {canVerify ? (
                 <button
                   type="button"
                   onClick={() => toggleVerify(inst)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-bold shrink-0 ${
+                  className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold shrink-0 transition ${
                     inst.is_verified
-                      ? "bg-emerald-100 text-emerald-800 hover:bg-rose-100 hover:text-rose-800"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
                       : "bg-navy text-white hover:bg-navy-light"
                   }`}
                 >
-                  {inst.is_verified ? "Verified" : "Verifikasi NIB"}
+                  {inst.is_verified ? "Terverifikasi" : "Sahkan NIB"}
                 </button>
               ) : (
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                    inst.is_verified ? "bg-emerald-100 text-emerald-800" : "bg-amber-200 text-amber-950"
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
+                    inst.is_verified
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
                   }`}
                 >
-                  {inst.is_verified ? "VERIFIED" : "PENDING NIB"}
+                  {inst.is_verified ? "Terverifikasi" : "Menunggu"}
                 </span>
               )}
             </div>
@@ -130,35 +129,43 @@ export default function AuditPage() {
       </section>
 
       {/* Immutable Audit Log */}
-      <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 className="text-sm font-bold text-navy flex items-center gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-tealmar" />
-          Jejak Audit Sistem Immutable (Append-Only — {logs.length} Entri Terbaru)
-        </h2>
+      <section className="bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200/80">
+          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-tealmar" />
+            Log Aktivitas Permanen ({logs.length} entri terakhir)
+          </h2>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="bg-navy text-white">
-                <th className="p-2.5">Waktu (UTC)</th>
-                <th className="p-2.5">Aktor &amp; Role</th>
-                <th className="p-2.5">Aksi</th>
-                <th className="p-2.5">Target</th>
-                <th className="p-2.5">Metadata Audit</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Waktu (UTC)</th>
+                <th className="py-3 px-4">Pelaku</th>
+                <th className="py-3 px-4">Aktivitas</th>
+                <th className="py-3 px-4">Objek</th>
+                <th className="py-3 px-4">Rincian</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {logs.map((l) => (
-                <tr key={l.id} className="border-b border-slate-200 hover:bg-slate-50">
-                  <td className="p-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">{l.created_at}</td>
-                  <td className="p-2.5">
-                    <span className="font-bold text-navy">{l.actor_name || "System"}</span>{" "}
-                    <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded font-semibold">{l.actor_role}</span>
+                <tr key={l.id} className="hover:bg-slate-50/70">
+                  <td className="py-2.5 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                    {l.created_at}
                   </td>
-                  <td className="p-2.5 font-mono text-[11px] font-bold text-tealmar">{l.action}</td>
-                  <td className="p-2.5 font-mono text-[11px] text-slate-600">
+                  <td className="py-2.5 px-4">
+                    <span className="font-medium text-slate-900">{l.actor_name || "Sistem"}</span>{" "}
+                    <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                      {l.actor_role}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-4 font-mono text-[11px] font-medium text-navy">{l.action}</td>
+                  <td className="py-2.5 px-4 font-mono text-[11px] text-slate-500">
                     {l.target_table}#{l.target_id}
                   </td>
-                  <td className="p-2.5 font-mono text-[11px] text-slate-500 max-w-md truncate">{l.metadata_json}</td>
+                  <td className="py-2.5 px-4 font-mono text-[11px] text-slate-500 max-w-md truncate">
+                    {l.metadata_json}
+                  </td>
                 </tr>
               ))}
             </tbody>

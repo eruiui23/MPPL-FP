@@ -7,6 +7,16 @@ export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
 
+  if (user.role === "DISNAKER") {
+    return NextResponse.json(
+      {
+        error:
+          "Akses Disnaker pada tracer study dibatasi ke data agregat di Analitik & Kesenjangan (UU PDP & Safe Harbor).",
+      },
+      { status: 403 }
+    );
+  }
+
   const employers = db
     .prepare("SELECT id, name, city FROM institutions WHERE type IN ('GALANGAN','PELABUHAN') ORDER BY name ASC")
     .all();
@@ -43,18 +53,44 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+
+  if (!["LULUSAN", "SEKOLAH"].includes(user.role)) {
+    return NextResponse.json(
+      {
+        error:
+          "Pengisian survei tracer hanya dapat dilakukan oleh Lulusan atau Admin Sekolah (BKK) untuk alumni sekolahnya.",
+      },
+      { status: 403 }
+    );
+  }
+
   const body = await req.json();
 
   let gradId = user.graduate_id;
-  if (!gradId && body.tracer_token) {
+  if (!gradId && user.role === "SEKOLAH" && body.tracer_token) {
     const g = db
-      .prepare("SELECT id FROM graduate_profiles WHERE tracer_token = ?")
-      .get(String(body.tracer_token).trim()) as { id: number } | undefined;
-    if (g) gradId = g.id;
+      .prepare("SELECT id, institution_id FROM graduate_profiles WHERE tracer_token = ?")
+      .get(String(body.tracer_token).trim()) as { id: number; institution_id: number } | undefined;
+    if (!g) {
+      return NextResponse.json(
+        { error: "Kode tautan alumni tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+    if (g.institution_id !== user.institution_id) {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak: Kode tautan alumni tersebut bukan berasal dari sekolah Anda.",
+        },
+        { status: 403 }
+      );
+    }
+    gradId = g.id;
   }
   if (!gradId) {
     return NextResponse.json(
-      { error: "Silakan beralih ke role LULUSAN atau masukkan Token Tracer valid (mis. TR-SBY-001)." },
+      { error: "Masukkan Kode Tautan Alumni sekolah Anda yang valid (mis. TR-SBY-001)." },
       { status: 400 }
     );
   }

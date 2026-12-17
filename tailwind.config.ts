@@ -10,14 +10,22 @@ const config: Config = {
     extend: {
       colors: {
         navy: {
-          DEFAULT: "#0F3558",
-          light: "#194E7D",
-          dark: "#09223A",
+          DEFAULT: "#0B2545",
+          light: "#163A63",
+          dark: "#071A31",
         },
         tealmar: {
-          DEFAULT: "#137C8B",
-          light: "#E6F4F6",
+          DEFAULT: "#0F766E",
+          light: "#F0FDFA",
         },
+        buoy: {
+          DEFAULT: "#C2410C",
+          light: "#FFF7ED",
+        },
+        canvas: "#F6F7F9",
+      },
+      boxShadow: {
+        card: "0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03)",
       },
     },
   },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { BarChart3, Lock, ShieldCheck, TrendingUp } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 
 interface MovIndicator {
@@ -30,7 +30,6 @@ interface GapItem {
 
 interface DashboardData {
   city: string;
-  safeHarborPolicy: string;
   kAnonymityThreshold: number;
   mov: {
     counts: {
@@ -70,184 +69,200 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & City Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-navy flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-tealmar" />
-            Dashboard MOV &amp; Kesenjangan Kompetensi (FR-09 / US-11)
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Analitik Kinerja &amp; Kesenjangan Kompetensi
           </h1>
-          <p className="text-xs text-slate-500">
-            Pemantauan capaian 5 indikator MOV terhadap baseline serta agregat Supply vs Demand maritim.
+          <p className="text-xs text-slate-500 mt-1">
+            Ringkasan capaian indikator penempatan lulusan dan perbandingan pasokan terhadap kebutuhan industri.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 bg-white border border-slate-200 p-1 rounded-lg shadow-sm">
+        <div className="inline-flex bg-white border border-slate-200 p-1 rounded-lg shadow-card">
           {["ALL", "Surabaya", "Gresik", "Batam"].map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setCity(c)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                city === c ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100"
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
+                city === c ? "bg-navy text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {c === "ALL" ? "Semua 3 Kota" : c}
+              {c === "ALL" ? "Semua Wilayah" : c}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Safe Harbor Banner */}
-      <div className="bg-emerald-50 border-l-4 border-emerald-600 rounded-r-xl p-4 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-        <div className="text-xs text-emerald-950 space-y-1">
-          <div className="font-bold">Kebijakan Safe Harbor Aktif (Perlindungan SMK &amp; Kampus Vokasi)</div>
-          <p>
-            {data?.safeHarborPolicy ||
-              "Dashboard menyajikan tren kesenjangan kompetensi untuk penyelarasan kurikulum dan dukungan pelatihan — tanpa pemeringkatan negatif/hukuman antar-sekolah."}
-          </p>
-        </div>
-      </div>
-
-      {/* 5 MOV KPI Cards */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-navy flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-tealmar" />
-            Progres 5 Indikator MOV (Real-Time dari SQLite)
-          </h2>
-          {data && (
-            <span className="text-xs text-slate-500">
-              Tracer terverifikasi: <strong>{data.mov.counts.verifiedTracers}/{data.mov.counts.totalTracers}</strong> •
-              Industri aktif: <strong>{data.mov.counts.activeIndustry}/{data.mov.counts.totalIndustry}</strong>
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {data?.mov.indicators.map((ind) => {
-            const onTrack6m = ind.higherIsBetter
-              ? ind.current >= ind.target6m
-              : ind.current <= ind.target6m;
-            const improved = ind.higherIsBetter
-              ? ind.current > ind.baseline
-              : ind.current < ind.baseline;
-            return (
-              <div key={ind.key} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
-                <div className="text-[11px] font-semibold text-slate-500 leading-tight min-h-[30px]">
-                  {ind.label}
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-extrabold text-navy">
-                    {ind.current}
-                    <span className="text-xs font-semibold ml-0.5">{ind.unit}</span>
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      onTrack6m
-                        ? "bg-emerald-100 text-emerald-800"
-                        : improved
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {onTrack6m ? "Capai Target 6 Bln" : improved ? "Membaik" : "Perlu Dorongan"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-500 border-t border-slate-100 pt-2 space-y-0.5">
-                  <div className="flex justify-between">
-                    <span>Baseline:</span>
-                    <span className="font-semibold text-slate-700">
-                      {ind.baseline} {ind.unit}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Target 6 / 12 bln:</span>
-                    <span className="font-semibold text-tealmar">
-                      {ind.higherIsBetter ? "≥" : "≤"}
-                      {ind.target6m} / {ind.target12m} {ind.unit}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Supply vs Demand Gap with k-Anonymity */}
-      <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-navy">
-              Peta Kesenjangan Kompetensi: Supply Lulusan vs Demand Industri Anonim
-            </h2>
-            <p className="text-xs text-slate-500">
-              Aturan <strong>k-Anonymity (min. {data?.kAnonymityThreshold || 5} perusahaan)</strong>: angka kebutuhan
-              hanya tampil jika minimal 5 perusahaan berbeda mengisi kompetensi terkait. Nama perusahaan tidak pernah dibuka.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-md">
-            <Lock className="w-3.5 h-3.5" />
-            Proteksi Order Book Aktif
+      {/* Subtle Safe Harbor Notice */}
+      <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-3 shadow-card flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 text-xs text-slate-600">
+          <ShieldCheck className="w-4 h-4 text-tealmar shrink-0" />
+          <span>
+            <strong className="text-slate-800">Prinsip Safe Harbor:</strong> Angka disajikan secara agregat
+            untuk penyelarasan kurikulum dan alokasi pelatihan, bukan pemeringkatan antar-sekolah.
           </span>
         </div>
+        {data && (
+          <div className="text-xs text-slate-500 tabular-nums">
+            Tracer terverifikasi{" "}
+            <strong className="text-slate-800">
+              {data.mov.counts.verifiedTracers}/{data.mov.counts.totalTracers}
+            </strong>{" "}
+            · Mitra aktif{" "}
+            <strong className="text-slate-800">
+              {data.mov.counts.activeIndustry}/{data.mov.counts.totalIndustry}
+            </strong>
+          </div>
+        )}
+      </div>
 
-        <div className="space-y-3">
-          {data?.demandGap.map((item) => (
+      {/* 5 Key Performance Indicators */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        {data?.mov.indicators.map((ind) => {
+          const onTrack6m = ind.higherIsBetter
+            ? ind.current >= ind.target6m
+            : ind.current <= ind.target6m;
+          const delta = Number((ind.current - ind.baseline).toFixed(1));
+          const isPositiveMove = ind.higherIsBetter ? delta > 0 : delta < 0;
+
+          return (
             <div
-              key={item.competency_id}
-              className={`rounded-xl border p-4 ${
-                item.privacy_locked ? "bg-slate-50 border-dashed border-amber-300" : "bg-white border-slate-200"
-              }`}
+              key={ind.key}
+              className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card flex flex-col justify-between gap-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <div>
-                  <span className="text-[11px] font-mono bg-navy/10 text-navy px-2 py-0.5 rounded mr-2">
+              <div className="text-xs font-medium text-slate-500 leading-snug">{ind.label}</div>
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                    {ind.current}
+                    <span className="text-xs font-medium text-slate-500 ml-0.5">{ind.unit}</span>
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums ${
+                      isPositiveMove ? "text-emerald-700" : "text-slate-400"
+                    }`}
+                  >
+                    {delta > 0 ? `+${delta}` : delta}
+                  </span>
+                </div>
+                <div className="mt-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                      onTrack6m
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                        : "bg-amber-50 text-amber-800 border border-amber-200/70"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        onTrack6m ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    />
+                    {onTrack6m ? "Sesuai target 6 bln" : "Dalam progres"}
+                  </span>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 space-y-0.5 tabular-nums">
+                <div className="flex justify-between">
+                  <span>Awal</span>
+                  <span className="text-slate-700 font-medium">
+                    {ind.baseline} {ind.unit}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Target 6 / 12 bln</span>
+                  <span className="text-slate-800 font-medium">
+                    {ind.higherIsBetter ? "≥" : "≤"}
+                    {ind.target6m} / {ind.target12m}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* Supply vs Demand Gap */}
+      <section className="bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              Perbandingan Pasokan Lulusan vs Kebutuhan Industri
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Agregasi kebutuhan industri hanya ditampilkan jika sedikitnya{" "}
+              {data?.kAnonymityThreshold || 5} perusahaan berbeda mengisi kompetensi terkait.
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-[11px] text-slate-500">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-navy" /> Kebutuhan Industri
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-tealmar" /> Pasokan Lulusan
+            </span>
+          </div>
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {data?.demandGap.map((item) => (
+            <div key={item.competency_id} className="px-5 py-4 hover:bg-slate-50/60 transition">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                     {item.code}
                   </span>
-                  <span className="font-bold text-sm text-navy">{item.name}</span>
-                  <span className="text-xs text-slate-500 ml-2">({item.category})</span>
+                  <span className="text-sm font-semibold text-slate-900">{item.name}</span>
+                  <span className="text-xs text-slate-400">· {item.category}</span>
                 </div>
                 {item.privacy_locked ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">
-                    <Lock className="w-3.5 h-3.5" />
-                    Terkunci Privasi ({item.company_count}/{item.k_threshold} perusahaan)
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                    <Lock className="w-3 h-3" />
+                    Data ditahan ({item.company_count}/{item.k_threshold} mitra)
                   </span>
                 ) : (
-                  <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
-                    Lolos k-Anonymity ({item.company_count} perusahaan) • Gap: {item.gap! > 0 ? `+${item.gap} kurang` : "Cukup"}
+                  <span className="text-xs text-slate-600 tabular-nums">
+                    {item.company_count} perusahaan ·{" "}
+                    <strong className={item.gap! > 0 ? "text-buoy" : "text-tealmar"}>
+                      {item.gap! > 0 ? `Defisit ${item.gap} orang` : "Pasokan memadai"}
+                    </strong>
                   </span>
                 )}
               </div>
 
               {item.privacy_locked ? (
-                <div className="text-xs text-amber-900 bg-amber-50/80 rounded-lg p-2.5">
-                  Angka agregat kebutuhan industri disembunyikan otomatis oleh <strong>Privacy Engine</strong> karena
-                  baru <strong>{item.company_count}</strong> perusahaan yang menginput (di bawah ambang{" "}
-                  <code>k = {item.k_threshold}</code>). Supply lulusan tercatat: <strong>{item.supply_graduates} orang</strong>.
+                <div className="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-3.5 py-2.5">
+                  Rincian kebutuhan industri untuk kompetensi ini belum ditayangkan demi menjaga kerahasiaan
+                  rencana tenaga kerja mitra ({item.company_count} dari minimal {item.k_threshold} perusahaan).
+                  Pasokan lulusan terdata: <strong className="text-slate-700">{item.supply_graduates} orang</strong>.
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="w-28 text-slate-600 font-medium">Demand Industri:</span>
-                    <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden">
+                <div className="space-y-2 tabular-nums">
+                  <div className="flex items-center gap-3 text-xs">
+                    <span className="w-24 text-slate-500">Kebutuhan</span>
+                    <div className="flex-1 bg-slate-100 rounded-full h-2.5 overflow-hidden">
                       <div
-                        className="bg-navy h-full rounded-full"
+                        className="bg-navy h-full rounded-full transition-all"
                         style={{ width: `${Math.min(100, ((item.total_demand || 0) / maxBar) * 100)}%` }}
                       />
                     </div>
-                    <span className="w-20 text-right font-bold text-navy">{item.total_demand} org</span>
+                    <span className="w-16 text-right font-semibold text-slate-900">
+                      {item.total_demand} org
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="w-28 text-slate-600 font-medium">Supply Lulusan:</span>
-                    <div className="flex-1 bg-slate-100 rounded-full h-4 overflow-hidden">
+                  <div className="flex items-center gap-3 text-xs">
+                    <span className="w-24 text-slate-500">Pasokan</span>
+                    <div className="flex-1 bg-slate-100 rounded-full h-2.5 overflow-hidden">
                       <div
-                        className="bg-tealmar h-full rounded-full"
+                        className="bg-tealmar h-full rounded-full transition-all"
                         style={{ width: `${Math.min(100, (item.supply_graduates / maxBar) * 100)}%` }}
                       />
                     </div>
-                    <span className="w-20 text-right font-bold text-tealmar">{item.supply_graduates} org</span>
+                    <span className="w-16 text-right font-semibold text-tealmar">
+                      {item.supply_graduates} org
+                    </span>
                   </div>
                 </div>
               )}
@@ -256,23 +271,26 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* City Pilot Summary */}
+      {/* City Summary Cards */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {data?.citySummary.map((cs) => (
-          <div key={cs.city} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="font-bold text-navy text-sm mb-2">Klaster Pilot: {cs.city}</div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-slate-50 rounded-lg p-2">
-                <div className="text-lg font-extrabold text-navy">{cs.graduates}</div>
+          <div key={cs.city} className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-card">
+            <div className="text-xs font-semibold text-slate-900 mb-3 flex items-center justify-between">
+              <span>Klaster {cs.city}</span>
+              <span className="text-[11px] font-normal text-slate-400">Aktif</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+              <div className="bg-slate-50 rounded-lg py-2.5 px-1">
+                <div className="text-lg font-bold text-slate-900">{cs.graduates}</div>
                 <div className="text-[11px] text-slate-500">Lulusan</div>
               </div>
-              <div className="bg-slate-50 rounded-lg p-2">
-                <div className="text-lg font-extrabold text-tealmar">{cs.openVacancies}</div>
+              <div className="bg-slate-50 rounded-lg py-2.5 px-1">
+                <div className="text-lg font-bold text-navy">{cs.openVacancies}</div>
                 <div className="text-[11px] text-slate-500">Lowongan</div>
               </div>
-              <div className="bg-slate-50 rounded-lg p-2">
-                <div className="text-lg font-extrabold text-emerald-700">{cs.verifiedCerts}</div>
-                <div className="text-[11px] text-slate-500">Sert. Valid</div>
+              <div className="bg-slate-50 rounded-lg py-2.5 px-1">
+                <div className="text-lg font-bold text-tealmar">{cs.verifiedCerts}</div>
+                <div className="text-[11px] text-slate-500">Sertifikat</div>
               </div>
             </div>
           </div>

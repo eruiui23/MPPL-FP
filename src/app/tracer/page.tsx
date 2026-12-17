@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { CheckCircle2, ClipboardCheck, Send, WifiOff } from "lucide-react";
+import { CheckCircle2, Send, WifiOff } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 
 interface TracerItem {
@@ -25,7 +25,6 @@ export default function TracerPage() {
   const [responses, setResponses] = useState<TracerItem[]>([]);
   const [employers, setEmployers] = useState<Array<{ id: number; name: string; city: string }>>([]);
 
-  // Lightweight 5-question Tracer Form (<=3 minutes, offline-capable!)
   const [period, setPeriod] = useState(6);
   const [workStatus, setWorkStatus] = useState("BEKERJA");
   const [fieldMatched, setFieldMatched] = useState(true);
@@ -61,10 +60,9 @@ export default function TracerPage() {
       business_nib: workStatus === "WIRAUSAHA" ? businessNib : "",
     };
 
-    // US-07 PWA Offline Sync Queue!
     if (isOffline) {
       enqueueOffline({
-        label: `Tracer Study (${period} bln — ${workStatus})`,
+        label: `Survei Tracer ${period} bln (${workStatus})`,
         endpoint: "/api/tracer",
         method: "POST",
         payload,
@@ -79,10 +77,10 @@ export default function TracerPage() {
     });
     const d = await res.json();
     if (res.ok) {
-      showToast("Tracer study berhasil dikirim! Menunggu Konfirmasi 1-Klik HRD mitra.");
+      showToast("Laporan tracer study terkirim dan menunggu konfirmasi pemberi kerja.");
       triggerRefresh();
     } else {
-      showToast(d.error || "Gagal menyimpan tracer study.");
+      showToast(d.error || "Gagal menyimpan laporan tracer.");
     }
   };
 
@@ -95,206 +93,219 @@ export default function TracerPage() {
     if (res.ok) {
       showToast(
         user?.role === "SEKOLAH"
-          ? "Audit sampel 10% selesai (AUDITED_SCHOOL). Metrik MOV terbarui!"
-          : "Konfirmasi 1-Klik HRD berhasil (VERIFIED_HRD)! Metrik MOV di Dashboard langsung terbarui."
+          ? "Audit sampel sekolah selesai dicatat."
+          : "Status kerja alumni berhasil dikonfirmasi."
       );
       triggerRefresh();
     }
   };
 
+  const canFillTracer = Boolean(user && ["LULUSAN", "SEKOLAH"].includes(user.role));
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-navy flex items-center gap-2">
-          <ClipboardCheck className="w-5 h-5 text-tealmar" />
-          Tracer Study Multi-Kanal (3–24 Bln) &amp; Verifikasi 1-Klik HRD (FR-07, FR-08)
-        </h1>
-        <p className="text-xs text-slate-500">
-          Kuesioner mikro ≤ 5 pertanyaan (selesai ≤ 3 menit), mendukung <strong>Antrean Offline PWA</strong> saat sinyal
-          putus, dan konfirmasi objektif 1-klik oleh HRD pemberi kerja.
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">Tracer Study Alumni (3–24 Bulan)</h1>
+        <p className="text-xs text-slate-500 mt-1">
+          {user?.role === "GALANGAN" || user?.role === "PELABUHAN"
+            ? "Verifikasi satu klik untuk laporan alumni yang mencantumkan perusahaan Anda sebagai tempat bekerja."
+            : user?.role === "SEKOLAH"
+            ? "Pemantauan respons alumni sekolah Anda, audit sampel 10%, serta bantu input survei bagi alumni sekolah Anda."
+            : "Pelaporan status kerja singkat bagi lulusan (tetap dapat diisi saat offline) beserta konfirmasi satu klik dari HRD mitra."}
         </p>
       </div>
 
-      {/* Offline Status Banner */}
       {isOffline && (
-        <div className="bg-amber-50 border-l-4 border-amber-500 rounded-r-xl p-4 flex items-center gap-3 text-xs text-amber-950">
-          <WifiOff className="w-5 h-5 text-amber-600 shrink-0" />
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3 text-xs text-amber-900">
+          <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />
           <div>
-            <strong>Mode Offline Aktif (Simulasi Area Lemah Sinyal):</strong> Anda tetap dapat mengisi &amp; mengirim
-            formulir tracer di bawah ini. Data akan disimpan aman di <code>localStorage</code> dan otomatis disinkronkan
-            ke SQLite saat koneksi kembali online!
+            <strong>Perangkat sedang offline.</strong> Formulir tetap dapat dikirim; data disimpan sementara di perangkat
+            dan akan terkirim otomatis ketika koneksi kembali tersedia.
           </div>
         </div>
       )}
 
-      {/* Offline Queue Viewer */}
       {offlineQueue.length > 0 && (
-        <div className="bg-amber-100/70 border border-amber-300 rounded-xl p-3 text-xs space-y-1">
-          <div className="font-bold text-amber-950">
-            Antrean Sinkronisasi Lokal ({offlineQueue.length} item menunggu online):
+        <div className="bg-white border border-amber-300 rounded-xl p-3.5 text-xs space-y-1 shadow-card">
+          <div className="font-semibold text-amber-900">
+            Menunggu sinkronisasi ({offlineQueue.length} laporan tersimpan di perangkat)
           </div>
           {offlineQueue.map((q) => (
-            <div key={q.id} className="text-amber-900">
-              • {q.label} — tersimpan lokal pukul {q.createdAt.slice(11, 19)}
+            <div key={q.id} className="text-slate-600">
+              • {q.label} (disimpan {q.createdAt.slice(11, 19)})
             </div>
           ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Lightweight 5-Question Tracer Form */}
-        <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h2 className="text-sm font-bold text-navy">Formulir Tracer Mikro (≤ 3 Menit / Siap Link WA)</h2>
-          <form onSubmit={submitTracer} className="space-y-3 text-xs">
+      <div className={`grid grid-cols-1 ${canFillTracer ? "lg:grid-cols-3" : ""} gap-6`}>
+        {/* Left: Compact Tracer Form (Hanya untuk LULUSAN & SEKOLAH) */}
+        {canFillTracer && (
+          <section className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-4">
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Token Unik Alumni (Tautan WhatsApp)</label>
-              <input
-                type="text"
-                value={tracerToken}
-                onChange={(e) => setTracerToken(e.target.value)}
-                className="w-full font-mono border border-slate-300 rounded-lg px-2.5 py-2"
-              />
+              <h2 className="text-sm font-semibold text-slate-900">
+                {user?.role === "SEKOLAH" ? "Bantu Input Survei Alumni" : "Isi Survei Singkat"}
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {user?.role === "SEKOLAH"
+                  ? "Khusus kode tautan alumni dari sekolah Anda (mis. TR-SBY-001, TR-SBY-006, TR-SBY-011)."
+                  : "Estimasi waktu pengisian di bawah 3 menit."}
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={submitTracer} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">1. Periode Tracer</label>
-                <select
-                  value={period}
-                  onChange={(e) => setPeriod(Number(e.target.value))}
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
-                >
-                  <option value={3}>3 Bulan</option>
-                  <option value={6}>6 Bulan</option>
-                  <option value={12}>12 Bulan</option>
-                  <option value={24}>24 Bulan</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">2. Status Saat Ini</label>
-                <select
-                  value={workStatus}
-                  onChange={(e) => setWorkStatus(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
-                >
-                  <option value="BEKERJA">BEKERJA</option>
-                  <option value="WIRAUSAHA">WIRAUSAHA</option>
-                  <option value="BELUM_BEKERJA">BELUM BEKERJA</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">3. Lama Tunggu Memperoleh Kerja (Bulan)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="24"
-                value={waitMonths}
-                onChange={(e) => setWaitMonths(Number(e.target.value))}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
-              />
-            </div>
-
-            {workStatus === "BEKERJA" && (
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">4. Perusahaan Pemberi Kerja (Mitra)</label>
-                <select
-                  value={employerId}
-                  onChange={(e) => setEmployerId(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
-                >
-                  {employers.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.city})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {workStatus === "WIRAUSAHA" && (
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">4. Nomor NIB Usaha Mandiri</label>
+                <label className="block font-medium text-slate-500 mb-1">Kode Tautan Alumni</label>
                 <input
                   type="text"
-                  placeholder="NIB-UMKM-..."
-                  value={businessNib}
-                  onChange={(e) => setBusinessNib(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2"
+                  value={tracerToken}
+                  onChange={(e) => setTracerToken(e.target.value)}
+                  className="w-full font-mono border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
                 />
               </div>
-            )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-slate-500 mb-1">Periode</label>
+                  <select
+                    value={period}
+                    onChange={(e) => setPeriod(Number(e.target.value))}
+                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                  >
+                    <option value={3}>3 Bulan</option>
+                    <option value={6}>6 Bulan</option>
+                    <option value={12}>12 Bulan</option>
+                    <option value={24}>24 Bulan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-500 mb-1">Status</label>
+                  <select
+                    value={workStatus}
+                    onChange={(e) => setWorkStatus(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                  >
+                    <option value="BEKERJA">Bekerja</option>
+                    <option value="WIRAUSAHA">Wirausaha</option>
+                    <option value="BELUM_BEKERJA">Belum Bekerja</option>
+                  </select>
+                </div>
+              </div>
 
-            <label className="flex items-center gap-2 font-semibold text-navy cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={fieldMatched}
-                onChange={(e) => setFieldMatched(e.target.checked)}
-              />
-              5. Pekerjaan sesuai bidang kompetensi maritim saya
-            </label>
+              <div>
+                <label className="block font-medium text-slate-500 mb-1">Lama Tunggu Kerja (Bulan)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="24"
+                  value={waitMonths}
+                  onChange={(e) => setWaitMonths(Number(e.target.value))}
+                  className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
+                />
+              </div>
 
-            <button
-              type="submit"
-              className={`w-full inline-flex items-center justify-center gap-1.5 font-bold py-2.5 rounded-lg transition ${
-                isOffline
-                  ? "bg-amber-500 text-slate-950 hover:bg-amber-600"
-                  : "bg-navy text-white hover:bg-navy-light"
-              }`}
-            >
-              {isOffline ? <WifiOff className="w-4 h-4" /> : <Send className="w-4 h-4" />}
-              {isOffline ? "Simpan ke Antrean Offline Lokal" : "Kirim Tracer Study"}
-            </button>
-          </form>
-        </section>
+              {workStatus === "BEKERJA" && (
+                <div>
+                  <label className="block font-medium text-slate-500 mb-1">Perusahaan Tempat Bekerja</label>
+                  <select
+                    value={employerId}
+                    onChange={(e) => setEmployerId(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-navy"
+                  >
+                    {employers.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name} ({emp.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-        {/* Right: Tracer Responses & 1-Click HRD Verification */}
-        <section className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+              {workStatus === "WIRAUSAHA" && (
+                <div>
+                  <label className="block font-medium text-slate-500 mb-1">Nomor NIB Usaha</label>
+                  <input
+                    type="text"
+                    placeholder="NIB-UMKM-..."
+                    value={businessNib}
+                    onChange={(e) => setBusinessNib(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:border-navy"
+                  />
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={fieldMatched}
+                  onChange={(e) => setFieldMatched(e.target.checked)}
+                />
+                Pekerjaan sesuai kompetensi jurusan maritim
+              </label>
+
+              <button
+                type="submit"
+                className={`w-full inline-flex items-center justify-center gap-1.5 font-semibold py-2.5 rounded-lg transition ${
+                  isOffline
+                    ? "bg-amber-600 text-white hover:bg-amber-700"
+                    : "bg-navy text-white hover:bg-navy-light"
+                }`}
+              >
+                {isOffline ? <WifiOff className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                {isOffline ? "Simpan Sementara (Offline)" : "Kirim Laporan"}
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* Right: Responses List & 1-Click Verification */}
+        <section
+          className={`${canFillTracer ? "lg:col-span-2" : ""} bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden`}
+        >
+          <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-navy">
-                Daftar Respons Tracer &amp; Verifikasi Dua Sisi ({responses.length})
+              <h2 className="text-sm font-semibold text-slate-900">
+                Laporan Masuk &amp; Konfirmasi ({responses.length})
               </h2>
-              <p className="text-xs text-slate-500">
-                HRD mitra (<strong>GALANGAN/PELABUHAN</strong>) mengonfirmasi cukup dengan <strong>1 klik</strong>;
-                Admin <strong>SEKOLAH</strong> dapat melakukan audit sampel 10%.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Konfirmasi pemberi kerja memperbarui indikator kinerja wilayah secara langsung.
               </p>
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="divide-y divide-slate-100">
             {responses.map((r) => (
               <div
                 key={r.id}
-                className="border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50"
+                className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70"
               >
                 <div className="space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-navy">{r.graduate_name}</span>
-                    <span className="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                      Periode {r.period_months} bln
+                    <span className="font-semibold text-slate-900">{r.graduate_name}</span>
+                    <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                      {r.period_months} bln
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                         r.verification_status === "VERIFIED_HRD"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-emerald-50 text-emerald-700"
                           : r.verification_status === "AUDITED_SCHOOL"
-                          ? "bg-sky-100 text-sky-800"
-                          : "bg-amber-100 text-amber-900"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-amber-50 text-amber-800"
                       }`}
                     >
-                      {r.verification_status}
+                      {r.verification_status === "VERIFIED_HRD"
+                        ? "Terkonfirmasi HRD"
+                        : r.verification_status === "AUDITED_SCHOOL"
+                        ? "Teraudit Sekolah"
+                        : "Menunggu Konfirmasi"}
                     </span>
                   </div>
-                  <div className="text-slate-600">
-                    Status: <strong>{r.work_status}</strong> •{" "}
-                    {r.is_field_matched ? "Sesuai Bidang" : "Belum Sesuai"} • Tunggu:{" "}
-                    <strong>{r.wait_time_months} bln</strong>
+                  <div className="text-slate-600 tabular-nums">
+                    {r.work_status.replace("_", " ")} · {r.is_field_matched ? "Sesuai bidang" : "Lintas bidang"} ·
+                    Masa tunggu {r.wait_time_months} bln
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    {r.employer_name_text || "Belum bekerja"} {r.business_nib ? `• ${r.business_nib}` : ""} • Asal:{" "}
-                    {r.school_name}
+                  <div className="text-[11px] text-slate-400">
+                    {r.employer_name_text || "—"} {r.business_nib ? `· ${r.business_nib}` : ""} · {r.school_name}
                   </div>
                 </div>
 
@@ -304,10 +315,10 @@ export default function TracerPage() {
                     <button
                       type="button"
                       onClick={() => verifyOneClick(r.id)}
-                      className="inline-flex items-center gap-1.5 bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg hover:bg-emerald-700 transition shrink-0"
+                      className="inline-flex items-center gap-1.5 bg-tealmar text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-teal-800 transition shrink-0"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      {user.role === "SEKOLAH" ? "Audit Sampel 10%" : "Konfirmasi 1-Klik HRD"}
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {user.role === "SEKOLAH" ? "Audit Sampel" : "Konfirmasi 1-Klik"}
                     </button>
                   )}
               </div>

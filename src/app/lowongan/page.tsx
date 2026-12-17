@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
-  Briefcase,
   CheckCircle2,
   Download,
   Plus,
@@ -58,13 +57,13 @@ export default function LowonganPage() {
   const [apps, setApps] = useState<ApplicationItem[]>([]);
   const [comps, setComps] = useState<Array<{ id: number; code: string; name: string }>>([]);
   const [safetyError, setSafetyError] = useState<string | null>(null);
+  const [showPublishForm, setShowPublishForm] = useState(false);
 
-  // Create vacancy form (GALANGAN / PELABUHAN)
   const [title, setTitle] = useState("Magang Fitter & Pengelasan Lambung Batch 2");
   const [vType, setVType] = useState("MAGANG");
   const [reqCompId, setReqCompId] = useState(1);
   const [requireK3, setRequireK3] = useState(true);
-  const [quota, setQuota] = useState(6);
+  const [quota] = useState(6);
 
   const load = useCallback(async () => {
     try {
@@ -97,14 +96,14 @@ export default function LowonganPage() {
     });
     const d = await res.json();
     if (res.ok) {
-      showToast(`Lamaran berhasil dikirim! Skor kecocokan: ${d.match.score}% (Lolos Safety Gate K3/BKI).`);
+      showToast(`Lamaran terkirim. Skor kecocokan Anda ${d.match.score}% dan syarat K3/BKI terpenuhi.`);
       triggerRefresh();
     } else if (d.safetyGateBlocked) {
       setSafetyError(d.error);
-      showToast("DIBLOKIR SAFETY GATE K3/BKI — Verifikasi sertifikat diperlukan!");
+      showToast("Syarat keselamatan K3/BKI belum terpenuhi untuk posisi ini.");
       triggerRefresh();
     } else {
-      showToast(d.error || "Gagal melamar.");
+      showToast(d.error || "Gagal mengirim lamaran.");
     }
   };
 
@@ -124,8 +123,9 @@ export default function LowonganPage() {
     });
     const d = await res.json();
     if (res.ok) {
-      showToast("Lowongan terverifikasi NIB berhasil dipublikasikan.");
+      showToast("Lowongan baru berhasil dipublikasikan.");
       setTitle("");
+      setShowPublishForm(false);
       triggerRefresh();
     } else {
       showToast(d.error || "Gagal mempublikasikan lowongan.");
@@ -139,89 +139,93 @@ export default function LowonganPage() {
       body: JSON.stringify({ id, status, internship_hours }),
     });
     if (res.ok) {
-      showToast("Status lamaran / validasi magang berhasil diperbarui.");
+      showToast("Perubahan status magang berhasil disimpan.");
       triggerRefresh();
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-navy flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-tealmar" />
-            Lowongan Terverifikasi NIB, Rule-Based Matching &amp; Safety Gate K3/BKI
-          </h1>
-          <p className="text-xs text-slate-500">
-            Pencocokan deterministik transparan (SKKNI 50% + Lokal 15% + K3/BKI 20% + Kota 15%) tanpa AI black-box.
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Lowongan &amp; Penempatan Magang</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Daftar lowongan dari mitra terverifikasi NIB dengan penilaian kecocokan transparan dan verifikasi keselamatan K3/BKI.
           </p>
         </div>
 
-        {/* Super Tax Deduction Export Buttons (FR-10 / US-12) */}
         <div className="flex flex-wrap items-center gap-2 no-print">
-          <a
-            href="/api/exports/super-tax-deduction?format=csv"
-            className="inline-flex items-center gap-1.5 bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg hover:bg-emerald-800 transition"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Ekspor Bukti Magang PP 45/2019 (CSV)
-          </a>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-bold px-3 py-2 rounded-lg hover:bg-slate-100 transition"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Cetak PDF
-          </button>
+          {user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && (
+            <button
+              type="button"
+              onClick={() => setShowPublishForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 bg-navy text-white text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-navy-light transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {showPublishForm ? "Tutup Form" : "Buat Lowongan"}
+            </button>
+          )}
+          {user && ["GALANGAN", "PELABUHAN", "SEKOLAH", "ADMIN"].includes(user.role) && (
+            <>
+              <a
+                href="/api/exports/super-tax-deduction?format=csv"
+                className="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-lg hover:bg-slate-50 shadow-card transition"
+              >
+                <Download className="w-3.5 h-3.5 text-tealmar" />
+                Ekspor Rekap PP 45/2019
+              </a>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-medium px-3 py-2 rounded-lg hover:bg-slate-50 shadow-card transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Cetak
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Hard Safety Gate Alert */}
+      {/* Safety Gate Notice */}
       {safetyError && (
-        <div className="bg-rose-50 border-l-4 border-rose-600 rounded-r-xl p-4 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 text-xs text-rose-950">
-            <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="font-bold text-sm">SAFETY GATE K3/BKI MEMBLOKIR LAMARAN (FR-05 / US-05)</div>
-              <p>{safetyError}</p>
-              <p className="text-rose-800">
-                <strong>Cara Demo:</strong> Pindah ke peran <strong>[LSP_BKI] Ir. Dedi Pratama</strong> di bar atas →
-                buka menu{" "}
-                <Link href="/sertifikasi" className="underline font-bold">
-                  Sertifikasi K3/BKI
-                </Link>{" "}
-                → klik <strong>Verifikasi</strong> pada sertifikat Budi Santoso → kembali ke peran LULUSAN dan lamar ulang!
-              </p>
-            </div>
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start gap-3">
+          <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <div className="text-xs text-rose-900 space-y-1">
+            <div className="font-semibold text-sm">Lamaran Belum Dapat Diproses — Syarat K3/BKI Belum Aktif</div>
+            <p className="text-rose-800 leading-relaxed">{safetyError}</p>
+            <p className="text-rose-700">
+              Periksa status atau ajukan verifikasi sertifikat keselamatan di halaman{" "}
+              <Link href="/sertifikasi" className="underline font-semibold">
+                Sertifikasi K3 &amp; BKI
+              </Link>
+              .
+            </p>
           </div>
         </div>
       )}
 
-      {/* Create Vacancy Form for GALANGAN / PELABUHAN */}
-      {user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && (
-        <section className="no-print bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div className="font-bold text-sm text-navy flex items-center gap-1.5">
-            <Plus className="w-4 h-4 text-tealmar" />
-            Publikasikan Lowongan / Magang Baru (Wajib NIB Terverifikasi)
-          </div>
-          <form onSubmit={publishVacancy} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+      {/* Create Vacancy Form */}
+      {showPublishForm && user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && (
+        <section className="no-print bg-white rounded-xl border border-slate-200/90 p-5 shadow-card space-y-3.5">
+          <div className="text-sm font-semibold text-slate-900">Publikasikan Lowongan Baru</div>
+          <form onSubmit={publishVacancy} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Judul Posisi</label>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">Judul Posisi</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-navy"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Kompetensi Wajib</label>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">Kompetensi Utama</label>
               <select
                 value={reqCompId}
                 onChange={(e) => setReqCompId(Number(e.target.value))}
-                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs"
+                className="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:outline-none focus:border-navy"
               >
                 {comps.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -234,12 +238,12 @@ export default function LowonganPage() {
               <select
                 value={vType}
                 onChange={(e) => setVType(e.target.value)}
-                className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs"
+                className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
               >
-                <option value="MAGANG">MAGANG</option>
-                <option value="KERJA">KERJA</option>
+                <option value="MAGANG">Magang</option>
+                <option value="KERJA">Kerja</option>
               </select>
-              <label className="flex items-center gap-1 text-xs font-semibold text-navy cursor-pointer">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={requireK3}
@@ -250,9 +254,9 @@ export default function LowonganPage() {
             </div>
             <button
               type="submit"
-              className="bg-navy text-white text-xs font-bold px-4 py-2 rounded-lg hover:bg-navy-light transition"
+              className="bg-navy text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-navy-light transition"
             >
-              Publikasikan
+              Terbitkan
             </button>
           </form>
         </section>
@@ -261,71 +265,85 @@ export default function LowonganPage() {
       {/* Vacancies Grid */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {vacancies.map((v) => (
-          <div key={v.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
-            <div className="space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                    <span className="text-[10px] font-bold bg-navy text-white px-2 py-0.5 rounded">{v.type}</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded">
+          <div
+            key={v.id}
+            className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-card flex flex-col justify-between gap-4 hover:border-slate-300 transition"
+          >
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                      {v.type}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-tealmar bg-tealmar-light px-2 py-0.5 rounded">
                       <BadgeCheck className="w-3 h-3" />
-                      Terverifikasi NIB ({v.company_nib})
+                      NIB Terverifikasi
                     </span>
                     {v.require_k3_bki === 1 && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded">
                         <ShieldCheck className="w-3 h-3" />
-                        Safety Gate K3/BKI
+                        Wajib K3/BKI
                       </span>
                     )}
                   </div>
-                  <h3 className="font-bold text-navy text-sm">{v.title}</h3>
-                  <div className="text-xs text-slate-600">
-                    {v.company_name} • <strong>{v.city}</strong> • Kuota: {v.quota}
+                  <h3 className="font-semibold text-slate-900 text-sm leading-snug pt-0.5">{v.title}</h3>
+                  <div className="text-xs text-slate-500">
+                    {v.company_name} · {v.city} · Kuota {v.quota} orang
                   </div>
-                  <div className="text-[11px] text-slate-400">Jadwal: {v.shift_window}</div>
+                  <div className="text-[11px] text-slate-400">{v.shift_window}</div>
                 </div>
+
                 {v.match && (
-                  <div className="text-center bg-sky-50 border border-sky-200 rounded-lg px-3 py-1.5 shrink-0">
-                    <div className="text-lg font-extrabold text-navy">{v.match.score}%</div>
-                    <div className="text-[10px] text-slate-500 font-semibold">Match Score</div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xl font-bold text-navy tabular-nums leading-none">
+                      {v.match.score}%
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-1">Kecocokan</div>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {v.required_competencies.map((rc) => (
-                  <span key={rc.id} className="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                    {rc.code} — {rc.name}
+                  <span
+                    key={rc.id}
+                    className="text-[11px] bg-slate-50 border border-slate-200/80 text-slate-600 px-2 py-0.5 rounded-md"
+                  >
+                    {rc.name}
                   </span>
                 ))}
               </div>
 
-              {/* Transparent Rule-Based Breakdown for LULUSAN */}
               {v.match && (
-                <div className="bg-slate-50 rounded-lg p-2.5 text-[11px] space-y-1 border border-slate-200">
-                  <div className="font-bold text-navy">Rincian Skor Deterministik (Transparan):</div>
-                  <div className="grid grid-cols-4 gap-1 text-center">
-                    <div className="bg-white rounded p-1 border">
-                      SKKNI: <strong>{v.match.breakdown.skkni}/50</strong>
+                <div className="bg-slate-50/90 rounded-lg p-3 text-[11px] space-y-2 border border-slate-200/70">
+                  <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
+                    <div className="bg-white rounded-md py-1.5 px-1 border border-slate-200/70">
+                      <div className="text-[10px] text-slate-400">SKKNI</div>
+                      <div className="font-semibold text-slate-800">{v.match.breakdown.skkni}/50</div>
                     </div>
-                    <div className="bg-white rounded p-1 border">
-                      Lokal: <strong>{v.match.breakdown.local}/15</strong>
+                    <div className="bg-white rounded-md py-1.5 px-1 border border-slate-200/70">
+                      <div className="text-[10px] text-slate-400">Lokal</div>
+                      <div className="font-semibold text-slate-800">{v.match.breakdown.local}/15</div>
                     </div>
-                    <div className="bg-white rounded p-1 border">
-                      K3/BKI: <strong>{v.match.breakdown.k3}/20</strong>
+                    <div className="bg-white rounded-md py-1.5 px-1 border border-slate-200/70">
+                      <div className="text-[10px] text-slate-400">K3/BKI</div>
+                      <div className="font-semibold text-slate-800">{v.match.breakdown.k3}/20</div>
                     </div>
-                    <div className="bg-white rounded p-1 border">
-                      Kota: <strong>{v.match.breakdown.city}/15</strong>
+                    <div className="bg-white rounded-md py-1.5 px-1 border border-slate-200/70">
+                      <div className="text-[10px] text-slate-400">Lokasi</div>
+                      <div className="font-semibold text-slate-800">{v.match.breakdown.city}/15</div>
                     </div>
                   </div>
                   {v.match.missingCompetencies.length > 0 && (
-                    <div className="text-amber-800">
-                      <strong>Skill Gap:</strong> {v.match.missingCompetencies.join(", ")}
+                    <div className="text-slate-600">
+                      <span className="font-medium text-amber-800">Perlu dilengkapi:</span>{" "}
+                      {v.match.missingCompetencies.join(", ")}
                     </div>
                   )}
                   {!v.match.k3GatePassed && (
-                    <div className="text-rose-700 font-bold">
-                      ⚠ Safety Gate K3/BKI Belum Terpenuhi (Sertifikat K3/BKI aktif &amp; VERIFIED belum tersedia).
+                    <div className="text-rose-700 font-medium">
+                      Memerlukan sertifikat K3/BKI berstatus terverifikasi dan masih berlaku.
                     </div>
                   )}
                 </div>
@@ -335,22 +353,22 @@ export default function LowonganPage() {
             {user?.role === "LULUSAN" && (
               <div>
                 {v.my_application ? (
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg w-full justify-center">
+                  <div className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg w-full">
                     <CheckCircle2 className="w-4 h-4" />
-                    Sudah Melamar — Status: {v.my_application.status}
+                    Lamaran Terkirim · {v.my_application.status}
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => applyVacancy(v.id)}
-                    className={`w-full text-xs font-bold px-3 py-2 rounded-lg transition ${
+                    className={`w-full text-xs font-semibold px-3.5 py-2.5 rounded-lg transition ${
                       v.match && !v.match.k3GatePassed
-                        ? "bg-amber-500 text-slate-950 hover:bg-amber-600"
+                        ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
                         : "bg-navy text-white hover:bg-navy-light"
                     }`}
                   >
                     {v.match && !v.match.k3GatePassed
-                      ? "Coba Lamar (Uji Blokir Safety Gate K3/BKI)"
+                      ? "Ajukan Lamaran (Verifikasi K3 Diperlukan)"
                       : "Lamar Posisi Ini"}
                   </button>
                 )}
@@ -360,86 +378,85 @@ export default function LowonganPage() {
         ))}
       </section>
 
-      {/* Applications & Internship Hours Management (Super Tax Deduction Data) */}
-      <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-navy">
-              Manajemen Pelamar, Jam Magang &amp; Rekap Bukti PP No. 45/2019 (US-06, US-12)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Peserta berstatus <code>COMPLETED</code> &amp; tervalidasi otomatis masuk ke file ekspor{" "}
-              <strong>Super Tax Deduction (PP 45/2019)</strong>.
-            </p>
-          </div>
+      {/* Applications & Internship Log */}
+      <section className="bg-white rounded-xl border border-slate-200/90 shadow-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200/80">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Riwayat Penempatan &amp; Jam Magang (Pendukung PP No. 45/2019)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Peserta berstatus selesai dan tervalidasi sekolah otomatis masuk dalam berkas rekap bukti magang.
+          </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="bg-navy text-white">
-                <th className="p-2.5">Peserta &amp; Asal Sekolah</th>
-                <th className="p-2.5">Program &amp; Perusahaan</th>
-                <th className="p-2.5 text-center">Match</th>
-                <th className="p-2.5 text-center">K3 Gate</th>
-                <th className="p-2.5 text-center">Jam Magang</th>
-                <th className="p-2.5 text-center">Status</th>
-                <th className="p-2.5 text-center no-print">Aksi</th>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Peserta</th>
+                <th className="py-3 px-4">Program &amp; Mitra</th>
+                <th className="py-3 px-4 text-center">Skor</th>
+                <th className="py-3 px-4 text-center">K3/BKI</th>
+                <th className="py-3 px-4 text-center">Jam Magang</th>
+                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4 text-right no-print">Tindakan</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {apps.map((a) => (
-                <tr key={a.id} className="border-b border-slate-200 hover:bg-slate-50">
-                  <td className="p-2.5">
-                    <div className="font-bold text-navy">{a.graduate_name}</div>
+                <tr key={a.id} className="hover:bg-slate-50/70">
+                  <td className="py-3 px-4">
+                    <div className="font-semibold text-slate-900">{a.graduate_name}</div>
                     <div className="text-[11px] text-slate-500">
-                      {a.school_name} ({a.nim_nisn})
+                      {a.school_name} · {a.nim_nisn}
                     </div>
                   </td>
-                  <td className="p-2.5">
-                    <div className="font-semibold text-slate-800">{a.vacancy_title}</div>
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-slate-800">{a.vacancy_title}</div>
                     <div className="text-[11px] text-slate-500">{a.company_name}</div>
                   </td>
-                  <td className="p-2.5 text-center font-bold text-navy">{a.match_score}%</td>
-                  <td className="p-2.5 text-center">
-                    <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold text-[10px]">
-                      {a.k3_gate_passed ? "LOLOS" : "N/A"}
+                  <td className="py-3 px-4 text-center font-semibold text-slate-900 tabular-nums">
+                    {a.match_score}%
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      {a.k3_gate_passed ? "Lolos" : "—"}
                     </span>
                   </td>
-                  <td className="p-2.5 text-center font-semibold">
-                    {a.internship_hours} jam
+                  <td className="py-3 px-4 text-center tabular-nums">
+                    <span className="font-medium text-slate-800">{a.internship_hours} jam</span>
                     {a.school_validated === 1 && (
-                      <div className="text-[10px] text-emerald-700 font-bold">✓ Validasi Sekolah</div>
+                      <div className="text-[10px] text-tealmar font-medium">Tervalidasi sekolah</div>
                     )}
                   </td>
-                  <td className="p-2.5 text-center">
+                  <td className="py-3 px-4 text-center">
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                         a.status === "COMPLETED"
-                          ? "bg-emerald-100 text-emerald-800"
+                          ? "bg-emerald-50 text-emerald-700"
                           : a.status === "ACCEPTED"
-                          ? "bg-sky-100 text-sky-800"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {a.status}
                     </span>
                   </td>
-                  <td className="p-2.5 text-center no-print">
+                  <td className="py-3 px-4 text-right no-print">
                     {user && ["GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role) && a.status !== "COMPLETED" && (
                       <button
                         type="button"
                         onClick={() => updateApplication(a.id, "COMPLETED", a.internship_hours || 480)}
-                        className="bg-tealmar text-white px-2.5 py-1 rounded text-[11px] font-bold hover:bg-navy"
+                        className="bg-navy text-white px-2.5 py-1.5 rounded-md text-[11px] font-medium hover:bg-navy-light"
                       >
-                        Selesaikan (480j)
+                        Tandai Selesai
                       </button>
                     )}
                     {user?.role === "SEKOLAH" && a.school_validated === 0 && (
                       <button
                         type="button"
                         onClick={() => updateApplication(a.id)}
-                        className="bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-bold hover:bg-emerald-700"
+                        className="bg-tealmar text-white px-2.5 py-1.5 rounded-md text-[11px] font-medium hover:bg-teal-800"
                       >
                         Validasi Jam
                       </button>
