@@ -1,0 +1,10 @@
+{
+  "name": "MaritimTerampil — Ekosistem Tenaga Kerja Industri Maritim",
+  "short_name": "MaritimTerampil",
+  "description": "Platform kompetensi SKKNI/BKI, Demand Pool Anonim (k-anonymity), Safety Gate K3/BKI, dan Tracer Study Terverifikasi (Surabaya, Gresik, Batam).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F3558",
+  "lang": "id"
+}
