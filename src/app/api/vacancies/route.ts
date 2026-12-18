@@ -9,6 +9,9 @@ const VALID_CITIES = ["Surabaya", "Gresik", "Batam"];
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   if (!["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role)) {
     return NextResponse.json(
@@ -74,6 +77,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Only actual employers (GALANGAN / PELABUHAN) publish vacancies — ADMIN moderates, not publishes under Konsorsium!
   if (!["GALANGAN", "PELABUHAN"].includes(user.role)) {

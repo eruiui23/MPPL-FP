@@ -9,6 +9,9 @@ const ALLOWED_STATUSES = ["APPLIED", "SHORTLISTED", "ACCEPTED", "COMPLETED", "RE
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: DISNAKER & LSP_BKI do not access individual application records
   if (!["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role)) {
@@ -51,6 +54,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   if (user.role !== "LULUSAN" || !user.graduate_id) {
     return NextResponse.json(
@@ -116,6 +122,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
   const body = await req.json();
   const appId = Number(body.id);
 

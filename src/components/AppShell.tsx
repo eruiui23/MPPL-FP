@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,18 +11,18 @@ import {
   Compass,
   GraduationCap,
   Lock,
+  LogOut,
   Menu,
   RefreshCw,
-  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
-import { useApp, DemoUser } from "./AppContext";
+import { useApp, AuthUser } from "./AppContext";
 
-type Role = DemoUser["role"];
+type Role = AuthUser["role"];
 
 interface NavItem {
   href: string;
@@ -138,9 +138,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const {
     user,
-    accounts,
-    switchRole,
-    resetDemo,
+    loadingSession,
+    logout,
     isOffline,
     simulatedOffline,
     setSimulatedOffline,
@@ -149,27 +148,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toast,
   } = useApp();
 
-  const visibleNav = user
-    ? NAV_ITEMS.filter((item) => item.roles.includes(user.role))
-    : NAV_ITEMS;
+  const isLoginPage = pathname === "/login";
 
-  const isCurrentRouteAllowed =
-    !user || visibleNav.some((item) => item.href === pathname);
+  useEffect(() => {
+    if (!loadingSession && !user && !isLoginPage) {
+      router.replace("/login");
+    }
+  }, [loadingSession, user, isLoginPage, router]);
 
+  if (isLoginPage) {
+    return (
+      <>
+        {children}
+        {toast && (
+          <div
+            role="status"
+            className="no-print fixed bottom-5 right-5 z-50 max-w-sm bg-ink text-white px-4 py-3 rounded-[6px] border border-ink-soft shadow-lg text-xs leading-relaxed"
+          >
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (loadingSession || !user) {
+    return (
+      <div className="min-h-screen bg-paper flex items-center justify-center text-xs text-ink-muted">
+        Memuat sesi MaritimTerampil...
+      </div>
+    );
+  }
+
+  const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
+  const isCurrentRouteAllowed = visibleNav.some((item) => item.href === pathname);
   const currentNav = visibleNav.find((i) => i.href === pathname);
 
-  const handleRoleChange = async (newUserId: number) => {
-    const targetAcc = accounts.find((a) => a.id === newUserId);
-    await switchRole(newUserId);
+  const handleLogout = async () => {
     setMobileMenuOpen(false);
-    if (targetAcc) {
-      const nextAllowed = NAV_ITEMS.filter((i) => i.roles.includes(targetAcc.role)).map(
-        (i) => i.href
-      );
-      if (pathname !== "/" && !nextAllowed.includes(pathname)) {
-        router.push(DEFAULT_ROUTE_BY_ROLE[targetAcc.role]);
-      }
-    }
+    await logout();
+    router.replace("/login");
   };
 
   const sections: Array<"Ringkasan" | "Operasional" | "Tata kelola"> = [
@@ -241,38 +259,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {/* Active Account Footer */}
+      {/* Authenticated Account Footer + Logout */}
       <div className="p-4 border-t border-rule bg-paper/70 space-y-3">
-        {user && (
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
-              <span className={`w-2 h-2 rounded-full ${ROLE_ACCENT[user.role]}`} />
-              <span>{ROLE_LABEL[user.role]}</span>
-            </div>
-            <div className="text-[13px] font-semibold text-ink truncate">{user.name}</div>
-            <div className="text-[11px] text-ink-muted truncate">
-              {user.institution_name} ({user.city})
-            </div>
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+            <span className={`w-2 h-2 rounded-full ${ROLE_ACCENT[user.role]}`} />
+            <span>{ROLE_LABEL[user.role]}</span>
           </div>
-        )}
-
-        <div>
-          <label htmlFor="role-switcher" className="block text-[11px] font-medium text-ink-muted mb-1">
-            Akun aktif
-          </label>
-          <select
-            id="role-switcher"
-            value={user?.id || ""}
-            onChange={(e) => handleRoleChange(Number(e.target.value))}
-            className="w-full bg-hull border border-rule rounded-[5px] px-2.5 py-1.5 text-xs font-medium text-ink hover:border-ink-muted cursor-pointer transition-colors"
-          >
-            {accounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {ROLE_LABEL[acc.role]}: {acc.name.split(" (")[0]}
-              </option>
-            ))}
-          </select>
+          <div className="text-[13px] font-semibold text-ink truncate">{user.name}</div>
+          <div className="text-[11px] text-ink-muted truncate">
+            {user.institution_name} ({user.city})
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full inline-flex items-center justify-center gap-1.5 bg-hull border border-rule rounded-[5px] px-3 py-1.5 text-xs font-medium text-ink-soft hover:text-ink hover:border-ink-muted active:translate-y-px transition"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Keluar
+        </button>
       </div>
     </div>
   );
@@ -343,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? "bg-signal-tint text-signal border-signal/40"
                     : "bg-hull text-ink-soft border-rule hover:border-ink-muted"
                 }`}
-                title="Ubah status jaringan untuk menguji antrean penyimpanan lokal"
+                title="Status koneksi jaringan PWA"
               >
                 {isOffline ? (
                   <WifiOff className="w-3.5 h-3.5 text-signal" />
@@ -351,16 +358,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Wifi className="w-3.5 h-3.5 text-harbor" />
                 )}
                 <span className="hidden sm:inline">{isOffline ? "Offline" : "Terhubung"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={resetDemo}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[5px] text-xs font-medium text-ink-muted hover:text-ink hover:bg-hull border border-transparent hover:border-rule active:translate-y-px transition"
-                title="Kembalikan data awal"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Reset data</span>
               </button>
             </div>
           </div>
@@ -376,12 +373,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Halaman tidak tersedia untuk peran ini</span>
               </div>
               <p className="text-[13px] text-ink-muted leading-relaxed">
-                Akun {user ? ROLE_LABEL[user.role] : "Anda"} tidak memiliki wewenang pada halaman ini.
-                Pilih menu yang tersedia di bilah navigasi atau ganti akun aktif.
+                Akun {ROLE_LABEL[user.role]} tidak memiliki wewenang pada halaman ini. Gunakan menu yang
+                tersedia pada bilah navigasi.
               </p>
               <div className="pt-2 flex gap-2">
                 <Link
-                  href={user ? DEFAULT_ROUTE_BY_ROLE[user.role] : "/"}
+                  href={DEFAULT_ROUTE_BY_ROLE[user.role]}
                   className="bg-ink text-white text-xs font-medium px-4 py-2 rounded-[5px] hover:bg-ink-soft transition"
                 >
                   Buka halaman utama saya

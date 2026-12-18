@@ -6,6 +6,9 @@ import { logAudit } from "@/lib/db";
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC + UU PDP: DISNAKER is blocked from individual graduate PII
   if (user.role === "DISNAKER") {
@@ -73,6 +76,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
   if (!["LULUSAN", "SEKOLAH"].includes(user.role)) {
     return NextResponse.json(
       { error: "Hanya Lulusan (profil sendiri) atau Admin Sekolah (siswa sekolahnya) yang boleh memperbarui profil kompetensi." },

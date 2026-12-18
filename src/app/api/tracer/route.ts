@@ -6,6 +6,9 @@ import { logAudit } from "@/lib/db";
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: DISNAKER (Safe Harbor / UU PDP) & LSP_BKI have no access to individual tracer records
   if (!["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"].includes(user.role)) {
@@ -83,6 +86,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   if (!["LULUSAN", "SEKOLAH"].includes(user.role)) {
     return NextResponse.json(
@@ -160,6 +166,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
   const body = await req.json();
   const id = Number(body.id);
 

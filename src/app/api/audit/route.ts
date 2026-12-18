@@ -6,6 +6,9 @@ import { logAudit } from "@/lib/db";
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: ONLY DISNAKER and ADMIN can view governance audit trail & partner registry
   if (!["DISNAKER", "ADMIN"].includes(user.role)) {
@@ -50,6 +53,9 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   if (user.role !== "ADMIN") {
     return NextResponse.json(

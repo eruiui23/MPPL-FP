@@ -6,6 +6,9 @@ import { logAudit } from "@/lib/db";
 export async function GET(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: ONLY GALANGAN, PELABUHAN, SEKOLAH, or ADMIN can export internship records (prevent PII leak)
   if (!["GALANGAN", "PELABUHAN", "SEKOLAH", "ADMIN"].includes(user.role)) {

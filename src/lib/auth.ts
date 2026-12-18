@@ -23,59 +23,40 @@ export interface SessionUser {
   graduate_id: number | null;
 }
 
-export const SESSION_COOKIE = "mt_demo_user_id";
+export const SESSION_COOKIE = "mt_session_uid";
 
-export async function getSessionUser(explicitUserId?: number): Promise<SessionUser> {
+const USER_SELECT_SQL = `
+  SELECT u.id, u.name, u.email, u.role, u.institution_id, u.city,
+         i.name as institution_name, i.type as institution_type, i.is_verified as institution_verified,
+         gp.id as graduate_id
+  FROM users u
+  JOIN institutions i ON i.id = u.institution_id
+  LEFT JOIN graduate_profiles gp ON gp.user_id = u.id
+`;
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!raw) return null;
+  const uid = Number(raw);
+  if (!uid || Number.isNaN(uid)) return null;
+
   const db = ensureSeeded();
-  let uid = explicitUserId;
-  if (!uid) {
-    const cookieStore = await cookies();
-    const raw = cookieStore.get(SESSION_COOKIE)?.value;
-    uid = raw ? Number(raw) : 6; // Default to Disnaker or Demo Role #1
-    if (!uid || Number.isNaN(uid)) uid = 6;
-  }
-
-  let row = db
-    .prepare(
-      `SELECT u.id, u.name, u.email, u.role, u.institution_id, u.city,
-              i.name as institution_name, i.type as institution_type, i.is_verified as institution_verified,
-              gp.id as graduate_id
-       FROM users u
-       JOIN institutions i ON i.id = u.institution_id
-       LEFT JOIN graduate_profiles gp ON gp.user_id = u.id
-       WHERE u.id = ?`
-    )
+  const row = db
+    .prepare(`${USER_SELECT_SQL} WHERE u.id = ?`)
     .get(uid) as unknown as SessionUser | undefined;
 
-  if (!row) {
-    row = db
-      .prepare(
-        `SELECT u.id, u.name, u.email, u.role, u.institution_id, u.city,
-                i.name as institution_name, i.type as institution_type, i.is_verified as institution_verified,
-                gp.id as graduate_id
-         FROM users u
-         JOIN institutions i ON i.id = u.institution_id
-         LEFT JOIN graduate_profiles gp ON gp.user_id = u.id
-         WHERE u.is_demo_account = 1
-         ORDER BY u.id ASC LIMIT 1`
-      )
-      .get() as unknown as SessionUser;
-  }
-  return row;
+  return row ?? null;
 }
 
-export function getDemoAccounts(): SessionUser[] {
+export function authenticateUser(email: string, password: string): SessionUser | null {
   const db = ensureSeeded();
-  return db
-    .prepare(
-      `SELECT u.id, u.name, u.email, u.role, u.institution_id, u.city,
-              i.name as institution_name, i.type as institution_type, i.is_verified as institution_verified,
-              gp.id as graduate_id
-       FROM users u
-       JOIN institutions i ON i.id = u.institution_id
-       LEFT JOIN graduate_profiles gp ON gp.user_id = u.id
-       WHERE u.is_demo_account = 1
-       ORDER BY u.id ASC`
-    )
-    .all() as unknown as SessionUser[];
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !password) return null;
+
+  const row = db
+    .prepare(`${USER_SELECT_SQL} WHERE LOWER(u.email) = ? AND u.password_hash = ?`)
+    .get(cleanEmail, password) as unknown as SessionUser | undefined;
+
+  return row ?? null;
 }

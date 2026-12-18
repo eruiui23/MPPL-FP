@@ -8,6 +8,9 @@ const ALLOWED_CERT_TYPES = ["BNSP", "BKI", "K3_MARITIM", "BST"];
 export async function GET() {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: only LULUSAN (own), SEKOLAH (own students), and LSP_BKI (all for verification)
   if (!["LULUSAN", "SEKOLAH", "LSP_BKI"].includes(user.role)) {
@@ -45,6 +48,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Strict RBAC: ONLY LULUSAN can submit their own certification claim; SEKOLAH is read-only
   if (user.role !== "LULUSAN" || !user.graduate_id) {
@@ -87,6 +93,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const db = ensureSeeded();
   const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
+  }
 
   // Single Authority Verification: ONLY LSP_BKI
   if (user.role !== "LSP_BKI") {

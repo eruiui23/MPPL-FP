@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { useApp } from "@/components/AppContext";
+import { useApp, AuthUser } from "@/components/AppContext";
+
+type Role = AuthUser["role"];
 
 interface CityStat {
   city: string;
@@ -25,44 +27,98 @@ interface OverviewData {
   citySummary: CityStat[];
 }
 
-const WORKSPACES = [
+const WORKSPACES: Array<{
+  title: string;
+  actor: string;
+  summary: string;
+  href: string;
+  action: string;
+  roles: Role[];
+}> = [
+  {
+    title: "Analitik kinerja & kesenjangan kompetensi",
+    actor: "Disnaker, sekolah, LSP/BKI & konsorsium",
+    summary:
+      "Pantau capaian 5 indikator penempatan lulusan dan perbandingan pasokan terhadap kebutuhan industri dengan prinsip Safe Harbor.",
+    href: "/dashboard",
+    action: "Buka analitik",
+    roles: ["SEKOLAH", "LSP_BKI", "DISNAKER", "ADMIN"],
+  },
   {
     title: "Proyeksi tenaga kerja anonim",
-    actor: "Galangan kapal & pelabuhan",
+    actor: "Galangan kapal, pelabuhan, Disnaker & konsorsium",
     summary:
       "Input rencana kebutuhan SDM per triwulan secara privat. Angka agregat baru terbuka jika minimal 5 perusahaan berbeda mengisi kompetensi yang sama.",
-    roleId: 3,
     href: "/demand-pool",
-    action: "Buka ruang proyeksi",
+    action: "Buka proyeksi",
+    roles: ["GALANGAN", "PELABUHAN", "DISNAKER", "ADMIN"],
   },
   {
-    title: "Pencocokan lowongan & gerbang keselamatan K3/BKI",
-    actor: "Lulusan vokasi & asesor LSP/BKI",
+    title: "Lowongan, pencocokan & gerbang K3/BKI",
+    actor: "Lulusan, sekolah, galangan, pelabuhan & konsorsium",
     summary:
-      "Rekomendasi posisi magang dan kerja berdasarkan standar SKKNI dengan validasi otomatis status serta masa berlaku sertifikat keselamatan.",
-    roleId: 1,
+      "Rekomendasi posisi magang dan kerja berdasarkan standar SKKNI dengan validasi otomatis sertifikat keselamatan serta ekspor PP 45/2019.",
     href: "/lowongan",
-    action: "Lihat lowongan aktif",
+    action: "Buka lowongan",
+    roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"],
   },
   {
-    title: "Standarisasi profil lulusan & impor CSV sekolah",
-    actor: "SMK & kampus vokasi",
+    title: "Kompetensi lulusan & impor CSV sekolah",
+    actor: "Lulusan, sekolah, industri, LSP/BKI & konsorsium",
     summary:
-      "Unggah data alumni secara massal menggunakan templat CSV tanpa mengganti SIAKAD, disertai validasi kesalahan per baris.",
-    roleId: 2,
+      "Pemetaan standar SKKNI perkapalan, tag lokal galangan, kontrol privasi UU PDP, serta unggah data massal sekolah lewat CSV.",
     href: "/kompetensi",
-    action: "Kelola data lulusan",
+    action: "Kelola kompetensi",
+    roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "LSP_BKI", "ADMIN"],
   },
   {
-    title: "Tracer study, konfirmasi satu klik & bukti PP 45/2019",
-    actor: "HRD mitra industri",
+    title: "Sertifikasi keselamatan K3 & BKI",
+    actor: "Lulusan, sekolah & asesor LSP/BKI",
     summary:
-      "Konfirmasi klaim kerja alumni dalam satu klik untuk memperbarui indikator serapan wilayah serta unduh rekap jam magang insentif vokasi.",
-    roleId: 3,
+      "Pengajuan klaim nomor registrasi sertifikat oleh lulusan serta pengesahan otoritas tunggal oleh asesor LSP dan BKI.",
+    href: "/sertifikasi",
+    action: "Buka sertifikasi",
+    roles: ["LULUSAN", "SEKOLAH", "LSP_BKI"],
+  },
+  {
+    title: "Tracer study & konfirmasi satu klik HRD",
+    actor: "Lulusan, sekolah, galangan, pelabuhan & konsorsium",
+    summary:
+      "Survei singkat 3 sampai 24 bulan dengan antrean offline lokal, konfirmasi satu klik pemberi kerja, dan audit sampel 10% sekolah.",
     href: "/tracer",
-    action: "Buka konfirmasi tracer",
+    action: "Buka tracer",
+    roles: ["LULUSAN", "SEKOLAH", "GALANGAN", "PELABUHAN", "ADMIN"],
+  },
+  {
+    title: "Mitra ekosistem & log aktivitas permanen",
+    actor: "Disnaker & Sekretariat konsorsium",
+    summary:
+      "Pengesahan legalitas NIB/NPSN mitra pencegah lowongan fiktif serta rekaman aktivitas permanen untuk kepatuhan UU PDP.",
+    href: "/audit",
+    action: "Buka audit",
+    roles: ["DISNAKER", "ADMIN"],
   },
 ];
+
+const PRIMARY_CTA_BY_ROLE: Record<Role, { label: string; href: string }> = {
+  LULUSAN: { label: "Jelajahi lowongan magang", href: "/lowongan" },
+  SEKOLAH: { label: "Kelola kompetensi & CSV", href: "/kompetensi" },
+  GALANGAN: { label: "Buka proyeksi tenaga kerja", href: "/demand-pool" },
+  PELABUHAN: { label: "Buka proyeksi tenaga kerja", href: "/demand-pool" },
+  LSP_BKI: { label: "Buka antrean sertifikasi", href: "/sertifikasi" },
+  DISNAKER: { label: "Buka analitik wilayah", href: "/dashboard" },
+  ADMIN: { label: "Buka mitra & log aktivitas", href: "/audit" },
+};
+
+const SECONDARY_CTA_BY_ROLE: Record<Role, { label: string; href: string }> = {
+  LULUSAN: { label: "Isi tracer study", href: "/tracer" },
+  SEKOLAH: { label: "Lihat analitik kesenjangan", href: "/dashboard" },
+  GALANGAN: { label: "Kelola lowongan & PP 45/2019", href: "/lowongan" },
+  PELABUHAN: { label: "Kelola lowongan & PP 45/2019", href: "/lowongan" },
+  LSP_BKI: { label: "Lihat analitik wilayah", href: "/dashboard" },
+  DISNAKER: { label: "Lihat proyeksi anonim", href: "/demand-pool" },
+  ADMIN: { label: "Lihat analitik wilayah", href: "/dashboard" },
+};
 
 function CorridorSchematic({ cities }: { cities: CityStat[] }) {
   const byCity = (name: string) =>
@@ -79,16 +135,13 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
         <span className="font-mono text-[11px] text-teal-300">3 klaster aktif</span>
       </div>
 
-      {/* Geometric Maritime Corridor Route Diagram */}
       <div className="py-5">
         <svg viewBox="0 0 380 148" className="w-full h-auto" role="img" aria-label="Skema koridor Batam, Gresik, dan Surabaya">
-          {/* Subtle latitude/longitude chart hairlines */}
           <line x1="16" y1="36" x2="364" y2="36" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
           <line x1="16" y1="108" x2="364" y2="108" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
           <line x1="88" y1="12" x2="88" y2="136" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
           <line x1="258" y1="12" x2="258" y2="136" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
 
-          {/* Sea corridor connecting path: Batam (NW) -> Gresik -> Surabaya (SE) */}
           <path
             d="M 68 42 C 122 42, 148 94, 202 94 L 314 102"
             fill="none"
@@ -96,14 +149,8 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
             strokeWidth="2.5"
             strokeDasharray="5 4"
           />
-          <path
-            d="M 202 94 L 314 102"
-            fill="none"
-            stroke="#C84B11"
-            strokeWidth="2.5"
-          />
+          <path d="M 202 94 L 314 102" fill="none" stroke="#C84B11" strokeWidth="2.5" />
 
-          {/* Node 1: Batam */}
           <circle cx="68" cy="42" r="10" fill="rgba(14,107,110,0.28)" />
           <circle cx="68" cy="42" r="4.5" fill="#2DD4BF" />
           <text x="68" y="22" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="600">
@@ -113,7 +160,6 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
             {btm.graduates} lulusan, {btm.openVacancies} lowongan
           </text>
 
-          {/* Node 2: Gresik */}
           <circle cx="202" cy="94" r="9" fill="rgba(200,75,17,0.28)" />
           <circle cx="202" cy="94" r="4" fill="#FB923C" />
           <text x="202" y="74" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="600">
@@ -123,7 +169,6 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
             {grs.graduates} lulusan, {grs.openVacancies} lowongan
           </text>
 
-          {/* Node 3: Surabaya */}
           <circle cx="314" cy="102" r="11" fill="rgba(200,75,17,0.32)" />
           <circle cx="314" cy="102" r="5" fill="#FFFFFF" stroke="#C84B11" strokeWidth="2" />
           <text x="314" y="80" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="600">
@@ -135,7 +180,6 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
         </svg>
       </div>
 
-      {/* Bottom Telemetry Bar */}
       <div className="grid grid-cols-3 gap-3 border-t border-white/15 pt-3.5 text-xs tabular-nums">
         {cities.map((c) => (
           <div key={c.city}>
@@ -149,24 +193,25 @@ function CorridorSchematic({ cities }: { cities: CityStat[] }) {
 }
 
 export default function HomePage() {
-  const { switchRole, refreshTick } = useApp();
-  const router = useRouter();
+  const { user, refreshTick } = useApp();
   const [overview, setOverview] = useState<OverviewData | null>(null);
 
   useEffect(() => {
+    if (!user) return;
     fetch("/api/analytics/dashboard?city=ALL", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setOverview(d))
       .catch(() => {});
-  }, [refreshTick]);
-
-  const openWorkspace = async (roleId: number, href: string) => {
-    await switchRole(roleId);
-    router.push(href);
-  };
+  }, [user, refreshTick]);
 
   const totalOpenVacancies =
     overview?.citySummary.reduce((acc, c) => acc + c.openVacancies, 0) ?? 0;
+
+  const accessibleWorkspaces = user
+    ? WORKSPACES.filter((w) => w.roles.includes(user.role))
+    : [];
+  const primaryCta = user ? PRIMARY_CTA_BY_ROLE[user.role] : { label: "Masuk", href: "/login" };
+  const secondaryCta = user ? SECONDARY_CTA_BY_ROLE[user.role] : { label: "Masuk", href: "/login" };
 
   return (
     <div className="space-y-10 hero-enter">
@@ -186,23 +231,20 @@ export default function HomePage() {
 
           <div className="space-y-5">
             <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => openWorkspace(6, "/dashboard")}
+              <Link
+                href={primaryCta.href}
                 className="inline-flex items-center gap-2 bg-ink text-white px-4 py-2.5 rounded-[5px] text-xs font-medium hover:bg-ink-soft active:translate-y-px transition"
               >
-                Buka analitik wilayah
-              </button>
-              <button
-                type="button"
-                onClick={() => openWorkspace(1, "/lowongan")}
+                {primaryCta.label}
+              </Link>
+              <Link
+                href={secondaryCta.href}
                 className="inline-flex items-center gap-2 bg-hull border border-rule text-ink px-4 py-2.5 rounded-[5px] text-xs font-medium hover:border-ink-muted active:translate-y-px transition"
               >
-                Jelajahi lowongan magang
-              </button>
+                {secondaryCta.label}
+              </Link>
             </div>
 
-            {/* Quiet Fact Strip */}
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-rule tabular-nums">
               <div>
                 <div className="text-xl font-semibold text-ink">
@@ -231,21 +273,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Operational Index Ledger (Hairline-divided rows, not SaaS card grid) */}
+      {/* Role-Scoped Operational Index Ledger */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-ink">Alur kerja ekosistem</h2>
+          <h2 className="text-base font-semibold tracking-tight text-ink">Modul yang tersedia untuk akun Anda</h2>
           <span className="text-xs text-ink-muted">
-            Pilih baris untuk membuka modul beserta peran institusinya
+            Ditampilkan sesuai hak akses peran aktif
           </span>
         </div>
 
         <div className="bg-hull border border-rule rounded-[6px] divide-y divide-rule">
-          {WORKSPACES.map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              onClick={() => openWorkspace(item.roleId, item.href)}
+          {accessibleWorkspaces.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
               className="w-full text-left px-5 py-4 hover:bg-paper/80 transition-colors grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center group"
             >
               <div className="md:col-span-4">
@@ -261,12 +302,12 @@ export default function HomePage() {
                   <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </span>
               </div>
-            </button>
+            </Link>
           ))}
         </div>
       </section>
 
-      {/* Quiet Governance Pillars (No numbered 01/02/03 slop!) */}
+      {/* Governance Pillars */}
       <section className="bg-hull border border-rule rounded-[6px] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-rule">
         <div className="p-5 space-y-1.5">
           <h3 className="text-[13px] font-semibold text-ink">Kerahasiaan proyeksi galangan</h3>

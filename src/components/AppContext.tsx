@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 
-export interface DemoUser {
+export interface AuthUser {
   id: number;
   name: string;
   email: string;
@@ -25,11 +25,10 @@ export interface OfflineQueueItem {
 }
 
 interface AppContextValue {
-  user: DemoUser | null;
-  accounts: DemoUser[];
+  user: AuthUser | null;
   loadingSession: boolean;
-  switchRole: (userId: number) => Promise<void>;
-  resetDemo: () => Promise<void>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string; user?: AuthUser }>;
+  logout: () => Promise<void>;
   refreshTick: number;
   triggerRefresh: () => void;
   isOffline: boolean;
@@ -46,8 +45,7 @@ const QUEUE_KEY = "maritimterampil_offline_queue_v1";
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<DemoUser | null>(null);
-  const [accounts, setAccounts] = useState<DemoUser[]>([]);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [loadingSession, setLoadingSession] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
   const [simulatedOffline, setSimulatedOffline] = useState(false);
@@ -69,11 +67,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/session", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setUser(data.user);
-        setAccounts(data.accounts || []);
+        setUser(data.user || null);
+      } else {
+        setUser(null);
       }
     } catch {
-      // Offline mode: keep cached session state
+      // Offline mode: preserve current in-memory session
     } finally {
       setLoadingSession(false);
     }
@@ -103,35 +102,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loadSession]);
 
-  const switchRole = async (userId: number) => {
-    const res = await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    if (res.ok) {
+  const login = async (email: string, password: string) => {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
       const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Gagal masuk." };
+      }
       setUser(data.user);
       triggerRefresh();
-      showToast(`Beralih peran aktif: ${data.user.role} — ${data.user.name}`);
+      showToast(`Masuk sebagai ${data.user.name}.`);
+      return { ok: true, user: data.user as AuthUser };
+    } catch {
+      return { ok: false, error: "Tidak dapat terhubung ke server." };
     }
   };
 
-  const resetDemo = async () => {
-    const res = await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "reset" }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setUser(data.user);
-      setAccounts(data.accounts || []);
-      setOfflineQueue([]);
-      localStorage.removeItem(QUEUE_KEY);
-      triggerRefresh();
-      showToast("Data demo SQLite berhasil direset ke kondisi awal Surabaya–Gresik–Batam.");
-    }
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {}
+    setUser(null);
+    triggerRefresh();
+    showToast("Sesi berakhir. Anda telah keluar.");
   };
 
   const enqueueOffline = (item: Omit<OfflineQueueItem, "id" | "createdAt">) => {
@@ -145,12 +142,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(next));
       return next;
     });
-    showToast(`Tersimpan di Antrean Offline (${item.label}). Akan disinkronkan saat online.`);
+    showToast(`Tersimpan pada antrean lokal (${item.label}).`);
   };
 
   const syncOfflineQueue = async () => {
     if (simulatedOffline || browserOffline) {
-      showToast("Masih dalam mode Offline. Matikan mode Offline terlebih dahulu untuk sinkronisasi.");
+      showToast("Perangkat masih offline. Hubungkan jaringan untuk sinkronisasi.");
       return { synced: 0, failed: offlineQueue.length };
     }
     let synced = 0;
@@ -174,7 +171,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setOfflineQueue(remaining);
     localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
     triggerRefresh();
-    showToast(`Sinkronisasi selesai: ${synced} item terkirim ke SQLite, ${remaining.length} tersisa.`);
+    showToast(`Sinkronisasi selesai: ${synced} terkirim, ${remaining.length} tersisa.`);
     return { synced, failed: remaining.length };
   };
 
@@ -182,10 +179,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         user,
-        accounts,
         loadingSession,
-        switchRole,
-        resetDemo,
+        login,
+        logout,
         refreshTick,
         triggerRefresh,
         isOffline: simulatedOffline || browserOffline,

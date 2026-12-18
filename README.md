@@ -6,25 +6,28 @@ Platform web responsif dan PWA *offline-first* untuk ekosistem tenaga kerja indu
 
 ## Fitur Utama
 
-1. **Kompetensi Hibrida SKKNI & Impor CSV (`/kompetensi`)**
+1. **Autentikasi & Kontrol Akses Berbasis Peran (`/login`, RBAC)**
+   * Masuk menggunakan email dan kata sandi resmi per akun institusi/lulusan dengan sesi cookie `HttpOnly`.
+   * Navigasi bilah samping, akses halaman, dan seluruh endpoint API dibatasi ketat sesuai peran aktif.
+2. **Kompetensi Hibrida SKKNI & Impor CSV (`/kompetensi`)**
    * Pemetaan profil lulusan menggunakan unit standar **SKKNI Perkapalan/Pelabuhan** ditambah **tag keahlian lokal** galangan.
    * Kontrol keterbukaan profil pribadi (*consent*) sesuai **UU PDP No. 27/2022** khusus oleh lulusan pemilik profil.
    * Impor massal data lulusan melalui CSV bagi sekolah tanpa mengganti SIAKAD, lengkap dengan validasi per baris.
-2. **Proyeksi Tenaga Kerja Anonim — *k-Anonymity ≥ 5* (`/demand-pool`)**
+3. **Proyeksi Tenaga Kerja Anonim — *k-Anonymity ≥ 5* (`/demand-pool`)**
    * Input proyeksi kebutuhan tenaga kerja kuartalan tersimpan terisolasi pada partisi privat masing-masing galangan/pelabuhan.
    * *Privacy Engine* hanya menayangkan angka kebutuhan kolektif apabila sedikitnya **5 perusahaan berbeda** mengisi kompetensi terkait; di bawah ambang tersebut data otomatis ditahan (*privacy locked*).
-3. **Analitik Kinerja (MOV) & *Safe Harbor* (`/dashboard`)**
+4. **Analitik Kinerja (MOV) & *Safe Harbor* (`/dashboard`)**
    * Pemantauan *real-time* 5 indikator kinerja utama (*Measurable Organizational Value*) terhadap *baseline* dan target 6/12 bulan, dengan filter wilayah Surabaya, Gresik, dan Batam.
    * Grafik perbandingan pasokan lulusan dan kebutuhan industri tanpa pemeringkatan negatif antar-sekolah (**prinsip *Safe Harbor***).
-4. **Lowongan Terverifikasi NIB, *Rule-Based Matching* & *Safety Gate* K3/BKI (`/lowongan`, `/sertifikasi`)**
+5. **Lowongan Terverifikasi NIB, *Rule-Based Matching* & *Safety Gate* K3/BKI (`/lowongan`, `/sertifikasi`)**
    * Hanya perusahaan dengan legalitas NIB terverifikasi yang dapat menerbitkan lowongan (mencegah lowongan fiktif).
    * Skor kecocokan deterministik dan transparan (**SKKNI 50% + Tag Lokal 15% + K3/BKI 20% + Lokasi 15%**) beserta rincian *skill gap*.
    * **Safety Gate K3/BKI** memblokir lamaran pada posisi berisiko tinggi bila sertifikat keselamatan belum berstatus `VERIFIED` dan aktif.
    * **Single Authority Verification:** hanya asesor `LSP_BKI` yang berhak mengesahkan atau menolak sertifikat.
-5. **Tracer Study *Offline-First* & Konfirmasi 1-Klik HRD (`/tracer`)**
+6. **Tracer Study *Offline-First* & Konfirmasi 1-Klik HRD (`/tracer`)**
    * Kuesioner mikro 3–24 bulan (≤ 5 pertanyaan, mendukung `?token=...`), tetap dapat dikirim saat perangkat *offline* melalui antrean lokal (`localStorage`) dan tersinkronisasi otomatis ke SQLite saat kembali daring.
    * Konfirmasi satu klik oleh HRD mitra (`VERIFIED_HRD`) dan audit sampel 10% oleh sekolah (`AUDITED_SCHOOL`).
-6. **Ekspor Bukti Magang PP No. 45/2019 & Log Aktivitas Permanen (`/lowongan`, `/audit`)**
+7. **Ekspor Bukti Magang PP No. 45/2019 & Log Aktivitas Permanen (`/lowongan`, `/audit`)**
    * Ekspor CSV dan cetak PDF rekap jam magang tervalidasi sebagai dokumen pendukung klaim **Super Tax Deduction (PP No. 45/2019)**.
    * Pengesahan NIB/NPSN mitra oleh Sekretariat Konsorsium serta *audit trail* permanen (*append-only*).
 
@@ -36,7 +39,7 @@ Platform web responsif dan PWA *offline-first* untuk ekosistem tenaga kerja indu
 * **Tipografi:** Self-hosted `IBM Plex Sans` & `IBM Plex Mono` via `@fontsource` (berjalan 100% *offline*)
 * **Basis Data:** SQLite lokal (`data/maritimterampil.db`) menggunakan modul bawaan Node.js `node:sqlite` (11 tabel relasional + partisi logis per tenant)
 * **PWA:** `public/manifest.json`, Service Worker (`public/sw.js`), dan antrean sinkronisasi lokal
-* **Keamanan:** RBAC ketat di lapisan UI dan API, isolasi tenant, *k-anonymity ≥ 5*, serta *immutable audit log*
+* **Keamanan:** Autentikasi cookie `HttpOnly`, RBAC ketat di lapisan UI dan API, isolasi tenant, *k-anonymity ≥ 5*, serta *immutable audit log*
 
 ---
 
@@ -63,24 +66,32 @@ Untuk mode pengembangan:
 npm run dev
 ```
 
-> **Inisialisasi Data Awal (*Auto-Seed*):** Basis data `data/maritimterampil.db` otomatis dibuat dan diisi data simulasi Surabaya–Gresik–Batam (17 institusi, 12 profil lulusan, 8 standar kompetensi SKKNI/lokal, 21 proyeksi tenaga kerja, 6 lowongan, dan data *tracer*) saat aplikasi pertama kali diakses. Gunakan tombol **Reset data** pada bilah atas kapan saja untuk mengembalikan basis data ke kondisi awal.
+### Reset Data Basis Data (Via Terminal)
+Untuk mengembalikan basis data SQLite ke data awal pilot Surabaya–Gresik–Batam (17 institusi, 12 lulusan, 8 standar kompetensi, 21 proyeksi tenaga kerja, 6 lowongan, dan data *tracer*):
+```bash
+# Hentikan server terlebih dahulu (Ctrl+C), lalu jalankan:
+npm run reset-db
+
+# Jalankan kembali server agar basis data otomatis terisi ulang:
+npm run start
+```
 
 ---
 
-## Akun Simulasi Peran (RBAC)
+## Daftar Akun & Kredensial Login (RBAC)
 
-Pemilih akun tersedia di bagian bawah bilah samping (*sidebar*) untuk menguji hak akses setiap peran:
+Masuk melalui halaman **`/login`** menggunakan salah satu akun berikut (kata sandi seluruh akun bawaan: **`demo123`**):
 
-| Peran | Akun | Fokus Hak Akses |
-| :--- | :--- | :--- |
-| `LULUSAN` | Budi Santoso (SMKN 3 Surabaya) | Kelola profil & *consent* UU PDP, ajukan klaim sertifikat, lamar lowongan (*Safety Gate*), isi *tracer* |
-| `SEKOLAH` | Ibu Rina Kartika (Admin SMKN 3 Surabaya) | Impor CSV & kelola siswa sekolahnya, validasi jam magang, audit sampel 10% *tracer*, lihat analitik |
-| `GALANGAN` | Pak Hendra Wijaya (HRD PT Galangan Nusantara) | Input proyeksi privat, terbitkan lowongan, tandai magang selesai, ekspor PP 45/2019, konfirmasi 1-klik HRD |
-| `GALANGAN` *(Belum NIB)* | Pak Eko Santoso (CV Galangan Pesisir) | Uji penolakan penerbitan lowongan anti-fiktif (HTTP 403) sebelum NIB disahkan konsorsium |
-| `PELABUHAN` | Pak Arman Hakim (Ops PT Pelabuhan Nusantara) | Proyeksi privat, lowongan jadwal *non-peak* wajib K3/BKI, ekspor PP 45/2019, konfirmasi 1-klik HRD |
-| `LSP_BKI` | Ir. Dedi Pratama (Asesor LSP & BKI) | Otoritas tunggal pengesahan/penolakan sertifikat K3/BKI/BNSP |
-| `DISNAKER` | Dra. Ratna Dewi (Disnaker Koordinator) | Analitik MOV & kesenjangan (*Safe Harbor*), agregat `k ≥ 5`, pantau log kepatuhan (diblokir dari PII) |
-| `ADMIN` | Surya Mahendra (Sekretariat Konsorsium) | Pengesahan legalitas NIB/NPSN mitra, pantau lintas lembaga, dan seluruh *audit trail* |
+| Peran | Nama & Institusi | Email | Kata Sandi | Fokus Hak Akses |
+| :--- | :--- | :--- | :---: | :--- |
+| `LULUSAN` | Budi Santoso (SMKN 3 Surabaya) | `budi.lulusan@maritim.id` | `demo123` | Kelola profil & *consent* UU PDP, ajukan klaim sertifikat, lamar lowongan (*Safety Gate*), isi *tracer* |
+| `SEKOLAH` | Ibu Rina Kartika (Admin SMKN 3 Surabaya) | `rina.smk@maritim.id` | `demo123` | Impor CSV & kelola siswa sekolahnya, validasi jam magang, audit sampel 10% *tracer*, lihat analitik |
+| `GALANGAN` | Pak Hendra Wijaya (HRD PT Galangan Nusantara) | `hendra.galangan@maritim.id` | `demo123` | Input proyeksi privat, terbitkan lowongan, tandai magang selesai, ekspor PP 45/2019, konfirmasi 1-klik HRD |
+| `GALANGAN` *(Belum NIB)* | Pak Eko Santoso (CV Galangan Pesisir) | `eko.belumnib@maritim.id` | `demo123` | Uji penolakan penerbitan lowongan anti-fiktif (HTTP 403) sebelum NIB disahkan konsorsium |
+| `PELABUHAN` | Pak Arman Hakim (Ops PT Pelabuhan Nusantara) | `arman.pelabuhan@maritim.id` | `demo123` | Proyeksi privat, lowongan jadwal *non-peak* wajib K3/BKI, ekspor PP 45/2019, konfirmasi 1-klik HRD |
+| `LSP_BKI` | Ir. Dedi Pratama (Asesor LSP & BKI) | `dedi.lspbki@maritim.id` | `demo123` | Otoritas tunggal pengesahan/penolakan sertifikat K3/BKI/BNSP |
+| `DISNAKER` | Dra. Ratna Dewi (Disnaker Koordinator) | `ratna.disnaker@maritim.id` | `demo123` | Analitik MOV & kesenjangan (*Safe Harbor*), agregat `k ≥ 5`, pantau log kepatuhan (diblokir dari PII) |
+| `ADMIN` | Surya Mahendra (Sekretariat Konsorsium) | `admin@maritim.id` | `demo123` | Pengesahan legalitas NIB/NPSN mitra, pantau lintas lembaga, dan seluruh *audit trail* |
 
 ---
 
@@ -92,8 +103,11 @@ Pemilih akun tersedia di bagian bawah bilah samping (*sidebar*) untuk menguji ha
 ├── public/
 │   ├── manifest.json             # Manifest PWA
 │   └── sw.js                     # Service Worker cache-first
+├── scripts/
+│   └── reset-db.mjs              # Skrip CLI reset basis data SQLite
 └── src/
     ├── app/
+    │   ├── login/                # Halaman masuk email & kata sandi (/login)
     │   ├── page.tsx              # Ikhtisar koridor (/)
     │   ├── dashboard/            # Analitik MOV & kesenjangan (/dashboard)
     │   ├── kompetensi/           # Profil kompetensi & impor CSV (/kompetensi)
@@ -102,12 +116,12 @@ Pemilih akun tersedia di bagian bawah bilah samping (*sidebar*) untuk menguji ha
     │   ├── sertifikasi/          # Verifikasi sertifikat LSP/BKI (/sertifikasi)
     │   ├── tracer/               # Tracer study offline-capable & 1-klik HRD (/tracer)
     │   ├── audit/                # Verifikasi NIB & log aktivitas permanen (/audit)
-    │   └── api/                  # 10 REST API route (RBAC & tenant-isolated)
+    │   └── api/                  # REST API routes (Auth, RBAC, & tenant-isolated)
     ├── components/
-    │   ├── AppContext.tsx        # State sesi, offline toggle, & Offline Sync Queue
-    │   └── AppShell.tsx          # Layout sidebar responsif & RBAC route guard
+    │   ├── AppContext.tsx        # State sesi login/logout, offline toggle, & Sync Queue
+    │   └── AppShell.tsx          # Layout sidebar responsif, tombol Keluar, & RBAC guard
     └── lib/
-        ├── auth.ts               # Pengelolaan sesi & daftar akun peran
+        ├── auth.ts               # Autentikasi & pembacaan sesi cookie HttpOnly
         ├── db.ts                 # Skema 11 tabel SQLite & immutable audit logger
         ├── domain.ts             # Rule-based matching, Privacy Engine (k>=5), & kalkulator MOV
         └── seed.ts               # Auto-seed data pilot Surabaya, Gresik, dan Batam
@@ -119,7 +133,9 @@ Pemilih akun tersedia di bagian bawah bilah samping (*sidebar*) untuk menguji ha
 
 | Endpoint | Metode | Fungsi |
 | :--- | :--- | :--- |
-| `/api/session` | `GET`, `POST` | Ambil akun aktif, ganti akun peran, atau reset data awal |
+| `/api/auth/login` | `POST` | Autentikasi email & kata sandi, menerbitkan cookie sesi `HttpOnly` |
+| `/api/auth/logout` | `POST` | Menghapus sesi login dan mencatat `USER_LOGOUT` pada audit log |
+| `/api/session` | `GET` | Mengambil profil pengguna aktif (HTTP 401 jika belum masuk) |
 | `/api/analytics/dashboard` | `GET` | 5 indikator MOV, agregat *Supply vs Demand* (`k ≥ 5`), ringkasan 3 kota |
 | `/api/graduates` | `GET`, `POST` | Daftar lulusan (terisolasi RBAC/UU PDP), tambah kompetensi, *consent*, impor CSV |
 | `/api/demand-forecasts` | `GET`, `POST` | Proyeksi privat per perusahaan + pratinjau agregat anonim |
